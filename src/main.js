@@ -155,7 +155,7 @@ class App {
     if (m.sweetCount >= 10) give('sweet10');
     if (humans.reduce((a, p) => a + p.stat.powerups, 0) >= 5) give('power5');
     if (m.familyStars >= 30) give('family30');
-    if (this.weatherType === 'snow') give('snow');
+    if (this.courtId === 'lodge') give('snow');
     if (this.sky.night > 0.7 && this.courtId !== 'moon') give('night');
     if (this.courtId === 'moon') give('moon');
     S.courts[this.courtId] = true;

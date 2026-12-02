@@ -10,7 +10,7 @@ export const STICKERS = [
   { id: 'sweet10', icon: '✨', name: 'Sweet Tooth', desc: 'Hit 10 sweet spots in one match' },
   { id: 'power5', icon: '🎁', name: 'Party Animal', desc: 'Collect 5 power-ups in one match' },
   { id: 'family30', icon: '⭐', name: 'Family Stars', desc: 'Earn 30 Rally Stars in one match' },
-  { id: 'snow', icon: '⛄', name: 'Snow Day', desc: 'Play while it snows' },
+  { id: 'snow', icon: '⛄', name: 'Snow Day', desc: 'Play at the Snowy Lodge' },
   { id: 'night', icon: '🌙', name: 'Night Owl', desc: 'Play under the floodlights' },
   { id: 'moon', icon: '🚀', name: 'One Small Step', desc: 'Play on the Moonbase' },
   { id: 'tour', icon: '🗺️', name: 'World Tour', desc: 'Play on every court' },

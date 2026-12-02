@@ -24,7 +24,7 @@ function heightFn(x, z) {
 export const lodge = {
   id: 'lodge', name: 'Snowy Lodge', surface: 'Hard', blurb: 'True, bouncy hard court in the mountains. Cosy lodge, snowmen and a ski lift.',
   physics: { e: 0.7, f: 0.8, g: 9.0, spinKick: 0.08 },
-  time: 'golden', weathers: ['snow', 'clear', 'breezy'], clouds: 'fluffy',
+  time: 'golden', weathers: ['clear', 'breezy'], clouds: 'fluffy',
   card: 'linear-gradient(160deg,#ffcf9a 0%,#c8dcff 40%,#ffffff 41%,#dce8f5 70%,#3d7fc4 71%,#2f62a0 100%)',
   fans: { ears: ['round', 'pointy', 'round', 'long'], fur: ['#ffffff', '#c6c6cc', '#8a5a3c', '#e8d6bf', '#5b4636', '#ff9a5a', '#f5f5f5'] },
   build() {
