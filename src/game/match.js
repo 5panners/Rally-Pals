@@ -160,6 +160,7 @@ export class Match {
     const v = solveShot(s.p, target.x, target.z, { speed, spin: 0.25, clear: second || (sv.human && !A.faults) ? 0.3 : 0.12 }, this.env);
     s.v.copy(v); s.spin = 0.25; s.bounces = 0; s.since = 0; s.net = false; s.banana = null;
     sv.char.play('serve');
+    if (this.app.hud && !this.demo) this.app.hud.shotType(sv, second ? 'Second serve' : sweet ? 'Perfect serve!' : 'Serve', 'top');
     this.app.audio.hit(0.5 + q * 0.5, sweet);
     if (sweet) this.app.fx.burst(s.p, { count: 18, colors: ['#fff6a0', '#ffffff', '#ffd34d'], speed: 3, up: 1.5, gravity: 2, life: 0.7, size: 0.35, kind: 2 });
     this.afterHit(sv, false);
@@ -341,6 +342,12 @@ export class Match {
     p.char.play(smash ? 'smash' : 'swing', fh);
     this.app.audio.hit(clamp(speed / 22, 0, 1), sweet);
     this.app.audio.swish();
+    if (this.app.hud && !this.demo) {
+      let label = smash ? 'Smash!' : fire ? 'Fireball!' : type === 'slice' ? 'Slice' : type === 'lob' ? 'Lob' : type === 'drop' ? 'Drop shot' : type === 'top' ? 'Topspin' : 'Rally shot';
+      if (!smash && !fire && volley && type !== 'drop') label = 'Volley ' + label.toLowerCase();
+      if (charge > 0.5 && !smash && !fire) label = 'Power ' + label.toLowerCase();
+      this.app.hud.shotType(p, label, type);
+    }
     if (sweet) {
       p.stat.sweet++; this.sweetCount++; this.sweetThisRally++;
       this.app.fx.burst(s.p, { count: 22, colors: ['#fff6a0', '#ffffff', '#ffd34d', '#ffb3e0'], speed: 3.5, up: 1.8, gravity: 2, life: 0.8, size: 0.4, kind: 2 });

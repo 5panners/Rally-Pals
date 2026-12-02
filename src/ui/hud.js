@@ -34,7 +34,8 @@ export class HUD {
         </div>
         <div class="tip"></div>
         <div class="meter"><div class="fill"></div><div class="sweet"></div></div>
-        <div class="sweetpop">Sweet spot!</div>`;
+        <div class="sweetpop">Sweet spot!</div>
+        <div class="shotpop"></div>`;
       this.root.appendChild(v);
       this.views[p.slot] = v;
     }
@@ -97,6 +98,19 @@ export class HUD {
     const v = this.views[slot]; if (!v) return;
     const s = v.querySelector('.sweetpop');
     s.classList.remove('show'); void s.offsetWidth; s.classList.add('show');
+  }
+
+  // Shows the kind of shot just hit: big on the hitter's own screen, small (with name) on the other view.
+  shotType(p, label, type) {
+    const icons = { top: '🎾', slice: '🔪', lob: '🌈', drop: '🪶' };
+    this.views.forEach((v, slot) => {
+      if (!v) return;
+      const el = v.querySelector('.shotpop');
+      const mine = p.human && p.slot === slot;
+      el.className = `shotpop ${mine ? 'mine' : 'theirs'} t-${type}`;
+      el.textContent = mine ? `${icons[type] || '🎾'} ${label}` : `${p.spec.name.split(' ')[0]}: ${label}`;
+      void el.offsetWidth; el.classList.add('show');
+    });
   }
 
   powerup(slot, type) {
