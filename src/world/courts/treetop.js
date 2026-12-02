@@ -144,11 +144,6 @@ export const treetop = {
     for (let i = 0; i < 200; i++) { const x = tr.range(-150, 150), z = tr.range(-150, 150); ferns.push({ x, z, y: FLOOR + fbm2(x * 0.02, z * 0.02, 3) * 8, s: tr.range(2, 4) }); }
     group.add(forest('round', ferns, { variants: 3, seed: 9, shadow: false }));
 
-    // Fireflies drifting around the court.
-    const ff = makeFireflies(260);
-    group.add(ff.points);
-    ctx.updaters.push((dt, night) => ff.update(dt, night));
-
     ctx.finish();
     ctx.update = (dt, night) => {
       nightUpdate(ctx, night);

@@ -168,12 +168,8 @@ export const beach = {
       const g = b.build('boat'); g.position.set(90 + i * 45, -0.2, -120 + i * 60); g.userData = { ph: i * 1.7, z0: g.position.z };
       group.add(g); boats.push(g);
     }
-    // Gulls circling.
-    const gulls = makeGulls(14);
-    group.add(gulls.group);
     ctx.updaters.push((dt) => {
       for (const b of boats) { const d = b.userData; d.ph += dt; b.position.y = -0.25 + Math.sin(d.ph * 1.3) * 0.15; b.rotation.z = Math.sin(d.ph) * 0.06; b.position.z = d.z0 + Math.sin(d.ph * 0.05) * 20; }
-      gulls.update(dt);
     });
 
     // Bunting across the ends.

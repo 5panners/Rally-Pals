@@ -100,17 +100,15 @@ export class HUD {
     s.classList.remove('show'); void s.offsetWidth; s.classList.add('show');
   }
 
-  // Shows the kind of shot just hit: big on the hitter's own screen, small (with name) on the other view.
+  // Shows the kind of shot just hit, on the hitter's own screen only.
   shotType(p, label, type) {
+    if (!p.human) return;
+    const v = this.views[p.slot]; if (!v) return;
     const icons = { top: '🎾', slice: '🔪', lob: '🌈', drop: '🪶' };
-    this.views.forEach((v, slot) => {
-      if (!v) return;
-      const el = v.querySelector('.shotpop');
-      const mine = p.human && p.slot === slot;
-      el.className = `shotpop ${mine ? 'mine' : 'theirs'} t-${type}`;
-      el.textContent = mine ? `${icons[type] || '🎾'} ${label}` : `${p.spec.name.split(' ')[0]}: ${label}`;
-      void el.offsetWidth; el.classList.add('show');
-    });
+    const el = v.querySelector('.shotpop');
+    el.className = `shotpop mine t-${type}`;
+    el.textContent = `${icons[type] || '🎾'} ${label}`;
+    void el.offsetWidth; el.classList.add('show');
   }
 
   powerup(slot, type) {

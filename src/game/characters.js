@@ -231,14 +231,11 @@ export function buildCharacter(spec) {
   };
   const armR = new THREE.Group(), armL = new THREE.Group();
   const shoulderY = isOcto ? 0.6 : 0.62, shoulderX = isOcto ? 0.26 : 0.27;
-  armR.position.set(shoulderX, shoulderY, 0.02); armL.position.set(-shoulderX, shoulderY, 0.02);
-  armR.rotation.order = armL.rotation.order = 'YXZ';
+  // The model faces +z, so its RIGHT hand is on local -x.
+  armR.position.set(-shoulderX, shoulderY, 0.02); armL.position.set(shoulderX, shoulderY, 0.02);
   armR.add(mesh(armGeo(1))); armL.add(mesh(armGeo(-1)));
   const rk = racket(spec.racket);
-  rk.position.set(0, -0.33, 0.02);
-  rk.rotation.set(Math.PI, 0, 0); // racket points along the arm
-  armR.add(rk);
-  body.add(armR, armL);
+  body.add(armR, armL, rk); // the racket is posed in the hand by the animation code
 
   // --- Feet.
   const footGeo = () => {
@@ -271,140 +268,188 @@ export function buildCharacter(spec) {
 }
 
 const ease = (t) => t * t * (3 - 2 * t);
+const easeOut = (t) => 1 - (1 - t) * (1 - t);
 const lerp = (a, b, t) => a + (b - a) * t;
+const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+// Directions are written from the player's point of view: (right, up, forward). The model's right is local -x.
+const V = (r, u, f) => new THREE.Vector3(-r, u, f).normalize();
+
+// Swing keyframes per shot (forehand, right-handed): backswing -> contact -> follow-through.
+// arm = direction of the racket arm, hd = direction the racket head points, face = wanted racket face normal.
+const SW = {
+  top:   { back: { arm: [0.95, -0.05, -0.35], hd: [0.2, 0.45, -0.85] }, contact: { arm: [0.85, -0.2, 0.55], hd: [0.15, 0.95, 0.2] }, follow: { arm: [-0.35, 0.45, 0.75], hd: [-0.7, 0.4, -0.5] }, face: [0, -0.15, 1], twist: [-0.55, 0.1, 0.6], dip: 0.06 },
+  slice: { back: { arm: [0.7, 0.45, -0.3], hd: [0.3, 0.6, -0.7] }, contact: { arm: [0.8, 0.05, 0.6], hd: [0.4, 0.7, 0.5] }, follow: { arm: [0.55, -0.45, 0.7], hd: [0.55, 0.15, 0.8] }, face: [0, 0.55, 0.85], twist: [-0.4, 0.05, 0.35], dip: 0.03 },
+  lob:   { back: { arm: [0.85, -0.55, -0.15], hd: [0.2, 0.2, -0.95] }, contact: { arm: [0.8, -0.35, 0.55], hd: [0.35, 0.55, 0.75] }, follow: { arm: [0.2, 0.65, 0.7], hd: [-0.1, 0.95, 0.2] }, face: [0, 0.9, 0.6], twist: [-0.35, 0.0, 0.3], dip: 0.1 },
+  drop:  { back: { arm: [0.75, -0.1, 0.0], hd: [0.3, 0.6, -0.6] }, contact: { arm: [0.8, -0.15, 0.6], hd: [0.35, 0.6, 0.7] }, follow: { arm: [0.7, -0.3, 0.65], hd: [0.4, 0.45, 0.8] }, face: [0, 0.7, 0.8], twist: [-0.15, 0.0, 0.15], dip: 0.03 },
+  smash: { back: { arm: [0.2, 0.9, -0.35], hd: [0.0, 0.1, -1.0] }, contact: { arm: [0.1, 1.0, 0.25], hd: [0.0, 0.95, 0.3] }, follow: { arm: [-0.5, -0.45, 0.75], hd: [-0.5, -0.3, 0.8] }, face: [0, -0.2, 1], twist: [-0.2, 0.1, 0.4], dip: 0 },
+};
+// Free (left) arm for each swing.
+const LEFT = {
+  fh: [[-0.3, -0.1, 0.9], [-0.5, -0.4, 0.6], [-0.6, -0.7, 0.2]],
+  bh: [[-0.95, 0.15, -0.3], [-0.95, 0.0, -0.25], [-0.8, -0.5, 0.0]],
+  smash: [[-0.1, 0.95, 0.3], [-0.2, 0.5, 0.5], [-0.5, -0.6, 0.3]],
+};
+const REST = { arm: V(0.3, -0.9, 0.2), hd: V(0.15, 0.3, 0.95), face: V(0.95, -0.1, -0.15), left: V(-0.3, -0.9, 0.1) };
+const KIND = { top: 'top', slice: 'slice', lob: 'lob', drop: 'drop', auto: 'top', smash: 'smash' };
+
+// A backhand uses the same shot with the arm brought across the body.
+const bhArm = ([r, u, f]) => [-0.85 * r + 0.45, u, f];
+const bhHead = ([r, u, f]) => [-r, u, f];
+
+function samplePose(kind, side, u) {
+  const S = SW[kind] || SW.top;
+  const bh = side < 0 && kind !== 'smash';
+  const key = (k) => ({ arm: V(...(bh ? bhArm(S[k].arm) : S[k].arm)), hd: V(...(bh ? bhHead(S[k].hd) : S[k].hd)) });
+  const keys = ['back', 'contact', 'follow'];
+  const seg = u < 0.5 ? 0 : 1, t = seg === 0 ? ease(cl(u * 2, 0, 1)) : easeOut(cl((u - 0.5) * 2, 0, 1));
+  const a = key(keys[seg]), b = key(keys[seg + 1]);
+  const tw = bh ? S.twist.map((x) => -x) : S.twist;
+  const lk = kind === 'smash' ? LEFT.smash : bh ? LEFT.bh : LEFT.fh;
+  return {
+    arm: a.arm.clone().lerp(b.arm, t).normalize(), hd: a.hd.clone().lerp(b.hd, t).normalize(),
+    face: V(...S.face), left: V(...lk[seg]).lerp(V(...lk[seg + 1]), t).normalize(),
+    twist: lerp(tw[seg], tw[seg + 1], t), dip: S.dip * Math.sin(Math.PI * cl(u, 0, 1)),
+  };
+}
+
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _down = new THREE.Vector3(0, -1, 0);
+const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _h = new THREE.Vector3();
 
 // Procedural animation controller.
 export class Character {
   constructor(spec, rig) {
     this.spec = spec; this.rig = rig; this.root = rig.root;
     this.t = Math.random() * 10; this.blinkT = 2 + Math.random() * 3; this.blink = 0;
-    this.run = 0; this.runPhase = 0; this.lean = 0;
-    this.action = 'idle'; this.actionT = 0; this.side = 1; this.charge = 0; this.mood = 0;
-    this.squint = 0; this.jump = 0;
+    this.run = 0; this.runPhase = 0;
+    this.action = 'idle'; this.actionT = 0; this.side = 1; this.type = 'top'; this.charge = 0;
+    this.squint = 0; this.lead = 9; this.idleReady = 0;
+    this.aq = new THREE.Quaternion(); this.lq = new THREE.Quaternion(); this.rq = new THREE.Quaternion();
+    rig.armR.quaternion.setFromUnitVectors(_down, REST.arm); this.aq.copy(rig.armR.quaternion);
   }
-  // Start a one-shot action: 'swing' (side: 1 forehand, -1 backhand), 'serve', 'toss', 'celebrate', 'sad', 'dive', 'wave'.
-  play(action, side = 1) { this.action = action; this.actionT = 0; this.side = side; }
-  ready(side) { if (this.action !== 'swing') { this.action = 'ready'; this.side = side; } }
+  // One-shot actions: 'swing' (side 1 forehand / -1 backhand, shot type), 'smash', 'serve', 'toss', 'celebrate', 'sad', 'dive', 'wave'.
+  play(action, side = 1, type = 'top') { this.action = action; this.actionT = 0; this.side = side; this.type = KIND[type] || 'top'; }
+  ready(side, type = 'top') {
+    if (['swing', 'smash', 'serve', 'toss'].includes(this.action)) return;
+    this.action = 'ready'; this.side = side; this.type = KIND[type] || 'top'; this.idleReady = 0;
+  }
 
-  update(dt, { speed = 0, moveDir = null, charge = 0, look = null, gravity = 9 } = {}) {
+  update(dt, { speed = 0, charge = 0, gravity = 9 } = {}) {
     const r = this.rig;
     this.t += dt; this.actionT += dt;
-    this.run = lerp(this.run, clamp(speed / 5, 0, 1), Math.min(1, dt * 10));
+    this.run = lerp(this.run, cl(speed / 5, 0, 1), Math.min(1, dt * 10));
     this.runPhase += dt * (6 + speed * 2.2);
     this.charge = lerp(this.charge, charge, Math.min(1, dt * 8));
-    // Blinking.
     this.blinkT -= dt;
     if (this.blinkT < 0) { this.blink = 0.15; this.blinkT = 2.5 + Math.random() * 3.5; }
     this.blink = Math.max(0, this.blink - dt);
-    const eyeY = this.blink > 0 ? 0.1 : this.squint > 0 ? 0.35 : 1;
-    r.eyes.scale.y = lerp(r.eyes.scale.y, eyeY, Math.min(1, dt * 30));
+    r.eyes.scale.y = lerp(r.eyes.scale.y, this.blink > 0 ? 0.1 : this.squint > 0 ? 0.35 : 1, Math.min(1, dt * 30));
 
-    const run = this.run, ph = this.runPhase;
-    const idle = Math.sin(this.t * 2.2);
-    // Base pose.
+    const run = this.run, ph = this.runPhase, idle = Math.sin(this.t * 2.2), T = this.actionT;
     let bodyY = 0.02 * idle * (1 - run) + Math.abs(Math.sin(ph)) * 0.07 * run;
-    let bodyRX = run * 0.18, bodyRY = 0, bodyRZ = 0;
+    let bodyRX = run * 0.18, bodyRY = 0, bodyRZ = 0, rootY = 0;
     let headRX = -0.05 + idle * 0.02, headRY = 0, headRZ = Math.sin(this.t * 0.9) * 0.04;
-    let aR = { x: 0, y: 0.25, z: -0.45 + Math.sin(ph) * 0.3 * run };
-    let aL = { x: Math.sin(ph) * 0.8 * run, y: 0, z: 0.35 };
     const feetZ = [Math.sin(ph) * 0.16 * run, -Math.sin(ph) * 0.16 * run];
     const feetY = [Math.max(0, Math.cos(ph)) * 0.08 * run, Math.max(0, -Math.cos(ph)) * 0.08 * run];
     this.squint = 0;
-    let rootY = 0;
-    const T = this.actionT;
+    // Pose targets (all in model space).
+    let A = REST.arm.clone(), H = REST.hd.clone(), F = REST.face.clone(), L = REST.left.clone();
+    A.z += Math.sin(ph) * 0.25 * run; L.z -= Math.sin(ph) * 0.55 * run;
+    A.normalize(); L.normalize();
+    let fast = false;
+    const blendSwing = (kind, u, w = 1) => {
+      const s = samplePose(kind, this.side, u);
+      A.lerp(s.arm, w).normalize(); H.lerp(s.hd, w).normalize(); F.lerp(s.face, w); L.lerp(s.left, w).normalize();
+      bodyRY = lerp(bodyRY, s.twist, w); bodyY -= s.dip * w; bodyRX += (kind === 'smash' ? 0 : 0.08) * w * Math.sin(Math.PI * u);
+    };
+    const settle = (t0, len) => 1 - ease(cl((T - t0) / len, 0, 1)); // 1 while swinging, fades to 0 as we recover
 
     switch (this.action) {
       case 'ready': {
-        // Racket back, knees bent, waiting.
-        bodyY -= 0.05;
-        if (this.side > 0) { aR = { x: -0.2, y: 1.5, z: -1.15 }; bodyRY = 0.45; }
-        else { aR = { x: -0.1, y: -1.9, z: -1.0 }; bodyRY = -0.55; aL = { x: -0.4, y: -0.5, z: 0.6 }; }
+        // Hold the backswing, then wind forward as the ball arrives so the racket meets it at contact.
+        const e = ease(cl(1 - this.lead / 0.24, 0, 1));
+        blendSwing(this.type, 0.46 * e);
+        bodyY -= 0.05; fast = e > 0.05;
+        if (this.lead >= 9) { this.idleReady += dt; if (this.idleReady > 0.6) this.action = 'idle'; }
         break;
       }
-      case 'swing': {
-        const d = 0.32, t = clamp(T / d, 0, 1), e = ease(t);
-        if (this.side > 0) { aR = { x: -0.2 + e * 0.1, y: lerp(1.5, -1.5, e), z: lerp(-1.15, -1.45, Math.sin(e * Math.PI)) }; bodyRY = lerp(0.45, -0.55, e); }
-        else { aR = { x: -0.1, y: lerp(-1.9, 0.9, e), z: lerp(-1.0, -1.4, Math.sin(e * Math.PI)) }; bodyRY = lerp(-0.55, 0.5, e); aL = { x: -0.4, y: -0.3, z: 0.6 }; }
-        if (T > 0.55) this.action = 'idle';
-        break;
-      }
-      case 'smash': {
-        const t = clamp(T / 0.3, 0, 1), e = ease(t);
-        aR = { x: lerp(-2.8, 0.6, e), y: 0.2, z: -0.25 };
-        aL = { x: -2.2 + e * 2, y: 0, z: 0.2 };
-        bodyRX = -0.2 + e * 0.45;
-        if (T > 0.55) this.action = 'idle';
+      case 'swing': case 'smash': {
+        const kind = this.action === 'smash' ? 'smash' : this.type;
+        blendSwing(kind, 0.5 + 0.5 * cl(T / 0.22, 0, 1), settle(0.3, 0.3));
+        fast = true; if (T > 0.62) this.action = 'idle';
         break;
       }
       case 'toss': {
-        const t = clamp(T / 0.35, 0, 1);
-        aL = { x: lerp(-0.3, -2.9, ease(t)), y: 0, z: 0.15 };
-        aR = { x: lerp(0, -2.4, ease(t)), y: 0.3, z: -0.5 };
-        bodyRX = -0.15 * t;
+        blendSwing('smash', Math.min(0.45, T * 0.9));
+        bodyRX = -0.1 * cl(T / 0.35, 0, 1);
         break;
       }
       case 'serve': {
-        const t = clamp(T / 0.28, 0, 1), e = ease(t);
-        aR = { x: lerp(-2.6, 0.9, e), y: lerp(0.3, -0.6, e), z: -0.3 };
-        aL = { x: lerp(-2.9, 0.2, e), y: 0, z: 0.3 };
-        bodyRX = lerp(-0.2, 0.3, e);
-        if (T > 0.6) this.action = 'idle';
+        blendSwing('smash', 0.5 + 0.5 * cl(T / 0.25, 0, 1), settle(0.3, 0.3));
+        fast = true; if (T > 0.62) this.action = 'idle';
         break;
       }
       case 'celebrate': {
-        const j = Math.abs(Math.sin(T * 6)) * (9 / gravity) ** 0.5;
-        rootY = j * 0.35;
-        aR = { x: -2.8 + Math.sin(T * 12) * 0.2, y: 0, z: -0.3 };
-        aL = { x: -2.8 - Math.sin(T * 12) * 0.2, y: 0, z: 0.3 };
-        bodyRY = Math.sin(T * 3) * 0.3;
-        this.squint = 1; headRX = -0.25;
+        rootY = Math.abs(Math.sin(T * 6)) * (9 / gravity) ** 0.5 * 0.35;
+        A = V(0.35 + Math.sin(T * 12) * 0.15, 0.9, 0.15); H = V(0.1, 0.95, 0.2); F = V(0, 0, 1);
+        L = V(-0.35 - Math.sin(T * 12) * 0.15, 0.9, 0.15);
+        bodyRY = Math.sin(T * 3) * 0.3; this.squint = 1; headRX = -0.25;
         if (T > 2.4) this.action = 'idle';
         break;
       }
       case 'wave': {
-        aL = { x: -2.6, y: 0, z: 0.4 + Math.sin(T * 10) * 0.4 };
-        this.squint = 1;
+        L = V(-0.5 + Math.sin(T * 10) * 0.35, 0.85, 0.1); this.squint = 1;
         if (T > 2) this.action = 'idle';
         break;
       }
       case 'sad': {
         headRX = 0.4; bodyRX = 0.15; bodyY -= 0.04;
-        aR = { x: 0.1, y: 0.1, z: -0.15 }; aL = { x: 0.1, y: 0, z: 0.15 };
+        A = V(0.15, -0.95, 0.1); H = V(0, -0.8, 0.5); L = V(-0.15, -0.95, 0.1);
         headRY = Math.sin(T * 4) * 0.15 * Math.max(0, 1 - T);
         if (T > 2.2) this.action = 'idle';
         break;
       }
       case 'dive': {
-        const t = clamp(T / 0.25, 0, 1);
-        bodyRZ = -this.side * 0.9 * Math.sin(Math.min(1, T / 0.5) * Math.PI);
-        aR = { x: -0.3, y: this.side > 0 ? 0.6 : -1.4, z: -1.5 };
+        bodyRZ = this.side * 0.9 * Math.sin(Math.min(1, T / 0.5) * Math.PI);
+        A = this.side > 0 ? V(0.95, 0.15, 0.4) : V(-0.1, -0.1, 0.95); H = V(0.2, 0.9, 0.3); fast = true;
         if (T > 0.8) this.action = 'idle';
         break;
       }
     }
-    // Apply with smoothing.
+
     const k = Math.min(1, dt * 18);
     const b = r.body;
     b.position.y = lerp(b.position.y, bodyY, k);
     b.rotation.x = lerp(b.rotation.x, bodyRX, k);
-    b.rotation.y = lerp(b.rotation.y, bodyRY, this.action === 'swing' || this.action === 'smash' ? 1 : k);
+    b.rotation.y = lerp(b.rotation.y, bodyRY, fast ? Math.min(1, dt * 30) : k);
     b.rotation.z = lerp(b.rotation.z, bodyRZ, k);
     r.head.rotation.x = lerp(r.head.rotation.x, headRX, k);
     r.head.rotation.y = lerp(r.head.rotation.y, headRY, k);
     r.head.rotation.z = lerp(r.head.rotation.z, headRZ, k);
-    const swingFast = this.action === 'swing' || this.action === 'serve' || this.action === 'smash';
-    const ka = swingFast ? 1 : k;
-    r.armR.rotation.x = lerp(r.armR.rotation.x, aR.x, ka); r.armR.rotation.y = lerp(r.armR.rotation.y, aR.y, ka); r.armR.rotation.z = lerp(r.armR.rotation.z, aR.z, ka);
-    r.armL.rotation.x = lerp(r.armL.rotation.x, aL.x, k); r.armL.rotation.y = lerp(r.armL.rotation.y, aL.y, k); r.armL.rotation.z = lerp(r.armL.rotation.z, aL.z, k);
-    r.feet.forEach((f, i) => { f.position.z = feetZ[i]; f.position.y = feetY[i]; });
-    r.body.position.y += rootY;
-    r.feet.forEach((f, i) => { f.position.y += rootY; });
-    // Squash on landing / breathing.
+
+    // Arms and racket: aim each arm along its direction, then pose the racket in the hand.
+    const ka = Math.min(1, dt * (fast ? 45 : 16));
+    this.aq.slerp(_q.setFromUnitVectors(_down, A), ka);
+    r.armR.quaternion.copy(this.aq);
+    this.lq.slerp(_q.setFromUnitVectors(_down, L), Math.min(1, dt * (fast ? 30 : 16)));
+    r.armL.quaternion.copy(this.lq);
+    _y.copy(H).normalize();
+    _z.copy(F).addScaledVector(_y, -_y.dot(F));
+    if (_z.lengthSq() < 1e-4) _z.set(0, 0, 1).addScaledVector(_y, -_y.z);
+    _z.normalize(); _x.crossVectors(_y, _z);
+    _q2.setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
+    this.rq.slerp(_q2, ka);
+    const rk = r.racket;
+    rk.quaternion.copy(this.rq);
+    _h.set(0, -0.31, 0).applyQuaternion(this.aq).add(r.armR.position);        // the hand
+    rk.position.copy(_h).addScaledVector(_y.set(0, 1, 0).applyQuaternion(this.rq), 0.1);
+
+    r.feet.forEach((f, i) => { f.position.z = feetZ[i]; f.position.y = feetY[i] + rootY; });
+    b.position.y += rootY;
     const sq = 1 + Math.sin(this.t * 2.2) * 0.012 * (1 - run);
-    r.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
-    // Charge aura.
+    b.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+    // Charge aura follows the racket.
     r.aura.material.opacity = this.charge * (0.7 + Math.sin(this.t * 30) * 0.3);
-    r.aura.position.x = this.side > 0 ? 0.65 : -0.65;
+    r.aura.position.copy(rk.position).addScaledVector(_y.set(0, 1, 0).applyQuaternion(this.rq), 0.3);
     r.aura.scale.setScalar(0.6 + this.charge * 0.8);
   }
 }

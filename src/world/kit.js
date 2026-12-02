@@ -287,15 +287,16 @@ export class Floodlights {
       }
       // Lamp head faces the court centre.
       const yaw = Math.atan2(-s.x, -s.z);
-      const hm = M(s.x, h + 0.9, s.z, -0.45, yaw, 0);
+      const pitch = Math.atan2(h, Math.hypot(s.x, s.z) * 0.9);  // aim the lamp head down at the court
+      const hm = M(s.x, h + 0.9, s.z, pitch, yaw, 0);
       b.add('metal', new RoundedBoxGeometry(3.2, 1.9, 0.35, 2, 0.08), '#5a6170', hm);
       for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
         b.add('lamp', new THREE.CylinderGeometry(0.28, 0.32, 0.12, 16), '#ffffff', new THREE.Matrix4().multiplyMatrices(hm, M(-1.17 + i * 0.78, -0.6 + j * 0.6, 0.2, Math.PI / 2, 0, 0)));
       }
       b.add('metal', new RoundedBoxGeometry(1.0, 0.1, 1.0, 1, 0.03), mastColor, M(s.x, h, s.z));
       const head = new THREE.Vector3(0, 0, 0.6).applyMatrix4(hm);
-      const sp = new THREE.SpotLight(color, 0, 0, Math.PI / 5, 0.6, 1.4);
-      sp.position.copy(head); sp.target.position.set(s.x * 0.15, 0, s.z * 0.2);
+      const sp = new THREE.SpotLight(color, 0, 0, Math.PI / 4.2, 0.7, 1.2);
+      sp.position.copy(head); sp.target.position.set(s.x * 0.1, 0, s.z * 0.15);
       group.add(sp, sp.target);
       this.lights.push(sp);
       const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
@@ -308,7 +309,7 @@ export class Floodlights {
     if (Math.abs(night - this.level) < 0.005) return;
     this.level = night;
     this.lampMat.emissiveIntensity = night * 4;
-    for (const l of this.lights) l.intensity = night * 260;
+    for (const l of this.lights) l.intensity = night * 560;
     for (const g of this.glows) { g.material.opacity = night; g.visible = night > 0.02; }
   }
 }

@@ -176,11 +176,6 @@ export const meadow = {
 
     mountains(far, { base: '#6f93bd', cap: '#f4f8ff', hMin: 28, hMax: 70, rMin: 300, rMax: 380 });
 
-    // Butterflies fluttering over the meadow.
-    const bfly = makeButterflies(28, (x, z) => heightFn(x, z));
-    group.add(bfly.group);
-    ctx.updaters.push(bfly.update);
-
     ctx.finish();
     ctx.update = (dt, night) => { nightUpdate(ctx, night); for (const u of ctx.updaters) u(dt); };
     return ctx;

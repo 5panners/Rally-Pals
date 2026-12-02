@@ -84,13 +84,17 @@ export class Menus {
     this.app.audio.ui('move');
     this.refresh && this.refresh();
   }
-  optGet(key) { return key.startsWith('s.') ? this.app.save.settings[key.slice(2)] : this.cfg[key]; }
+  optGet(key) { return key === 'liveTime' ? this.app.sky.current : key.startsWith('s.') ? this.app.save.settings[key.slice(2)] : this.cfg[key]; }
   optSet(key, v) {
     if (key.startsWith('s.')) {
       const k = key.slice(2), cur = this.app.save.settings[k];
       this.app.save.settings[k] = typeof cur === 'boolean' ? v === 'true' : typeof cur === 'number' ? Number(v) : v;
       writeSave(this.app.save); this.app.applySettings();
-    } else this.cfg[key] = v;
+    } else { this.cfg[key] = v; if (key === 'liveTime') this.app.setTimeLive(v); }
+  }
+  timesFor(court) {
+    const ids = court.times || ['dawn', 'noon', 'golden', 'dusk', 'night'];
+    return [...ids.map((t) => ({ id: t, label: TIMES[t].label })), ...(court.times ? [] : [{ id: 'cycle', label: 'Day to night 🌗' }])];
   }
   wireOpts() {
     this.root.querySelectorAll('.opt').forEach((o) => {
@@ -308,11 +312,14 @@ export class Menus {
       <h1>Paused</h1>
       <div class="menu-col">
         <button class="f btn primary" data-a="resume">▶ Resume</button>
+        ${this.optRow('liveTime', '🕒 Time of day', this.timesFor(this.app.courtDef), this.cfg.liveTime && this.timesFor(this.app.courtDef).some((t) => t.id === this.cfg.liveTime) ? this.cfg.liveTime : this.app.sky.current)}
         <button class="f btn" data-a="restart">🔁 Restart match</button>
         <button class="f btn" data-a="howto">🎮 How to Play</button>
         <button class="f btn" data-a="options">⚙️ Options</button>
         <button class="f btn" data-a="quit">🏠 Quit to menu</button>
       </div>`, 'pause', () => this.app.resume());
+    this.wireOpts();
+    this.refresh = () => { const f = this.focus; this.pause(); this.setFocus(f, false); };
     this.root.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => {
       const a = b.dataset.a;
       if (a === 'resume') this.app.resume();

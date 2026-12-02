@@ -6,6 +6,7 @@ import { hardSurface, bannerTexture, earthTexture, glowSprite } from '../../util
 import { baseCourt, nightUpdate } from './common.js';
 import { grandstand, terrain, rocks, flag, starGeo, C } from '../kit.js';
 
+const sky_night = (n) => (n > 0.5 ? Math.max(n, 0.85) : n);
 const mul = (a, b) => new THREE.Matrix4().multiplyMatrices(a, b);
 const craters = (() => {
   const r = rng(808), list = [];
@@ -33,7 +34,7 @@ function heightFn(x, z) {
 export const moon = {
   id: 'moon', name: 'Moonbase', surface: 'Hard', blurb: 'Floaty low-gravity rallies under the stars, with Earth hanging in the sky.',
   physics: { e: 0.76, f: 0.84, g: 4.8, spinKick: 0.05 },
-  time: 'space', times: ['space'], weathers: ['meteors', 'clear'], clouds: 'none',
+  time: 'space', times: ['space', 'sunlit'], weathers: ['meteors', 'clear'], clouds: 'none',
   card: 'radial-gradient(circle at 75% 25%,#6fb0ff 0 9%,transparent 10%),linear-gradient(160deg,#00010a 0%,#1a1f40 55%,#9aa3b5 56%,#6a7080 100%)',
   fans: { ears: ['round', 'pointy', 'long', 'round'], fur: ['#d8d8e8', '#ffe28a', '#9fe0ff', '#c8a8ff', '#ffb3c6', '#a0e8b0', '#ffffff'] },
   build() {
@@ -173,7 +174,7 @@ export const moon = {
 
     ctx.finish();
     ctx.update = (dt, night) => {
-      nightUpdate(ctx, Math.max(night, 0.85));
+      nightUpdate(ctx, sky_night(night));
       dish.rotation.y += dt * 0.15;
       earth.rotation.y += dt * 0.01;
     };

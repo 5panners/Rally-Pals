@@ -129,6 +129,14 @@ class App {
     this.audio.setMusic('title');
     if (title) { this.menus.title(); }
   }
+  // Change the time of day mid-match (from the pause menu).
+  setTimeLive(t) {
+    const def = this.courtDef;
+    if (t === 'default') t = def.time;
+    if (t === 'cycle') this.sky.setCycle(true, 'golden');
+    else { this.sky.setCycle(false); this.sky.set(t, { instant: false }); }
+    this.crowd.setWeather({ rain: this.weatherType === 'rain', snow: this.weatherType === 'snow' || this.courtId === 'lodge', sunny: (t === 'noon' || t === 'golden') && this.weatherType === 'clear' });
+  }
   pause() { if (!this.match || this.match.demo || this.match.state === 'over') return; this.match.paused = true; this.menus.pause(); }
   resume() { this.menus.hide(); if (this.match) this.match.paused = false; }
 

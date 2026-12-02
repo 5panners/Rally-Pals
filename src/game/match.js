@@ -339,7 +339,7 @@ export class Match {
     }
     if (p.human && (fire || s.banana)) this.app.hud && this.app.hud.powerup(p.slot, null);
     this.isServe = false;
-    p.char.play(smash ? 'smash' : 'swing', fh);
+    p.char.play(smash ? 'smash' : 'swing', fh, smash ? 'smash' : type);
     this.app.audio.hit(clamp(speed / 22, 0, 1), sweet);
     this.app.audio.swish();
     if (this.app.hud && !this.demo) {
@@ -538,6 +538,8 @@ export class Match {
     // Players.
     const ballPos = this.ball.s.p;
     for (const p of this.players) {
+      const inc = this.state === 'rally' && this.lastTeam && this.lastTeam !== p.team && !this.ball.s.net && this.pred;
+      p.char.lead = inc ? this.timeToContact(p) : 9;
       if (this.state === 'rally' || this.state === 'point' || this.state === 'fault' || (this.state === 'serve' && p !== this.server)) this.control(p, dt);
       p.update(dt, ballPos, this.env.g);
     }
@@ -593,7 +595,7 @@ export class Match {
         if (this.state === 'serve' && p === this.receiver) p.move(dt, 0, 0);
         else p.move(dt, d > 0.2 ? dx / Math.max(d, 1) : 0, d > 0.2 ? dz / Math.max(d, 1) : 0, { slow: 0.6 });
       }
-      if (p.ready) p.char.ready(this.spotFor(p)?.fh || 1);
+      if (p.ready) p.char.ready(this.spotFor(p)?.fh || 1, p.ready.type);
       return;
     }
     const ds = this.app.input.dev(p.device);
@@ -626,7 +628,7 @@ export class Match {
     } else p.charge = 0;
     // Show the swing coming for auto-swing players.
     const fh = this.spotFor(p)?.fh || 1;
-    if (p.ready && incoming) p.char.ready(fh);
-    else if (incoming && p.assist.autoQ > 0 && this.timeToContact(p) < 0.32) p.char.ready(fh);
+    if (p.ready && incoming) p.char.ready(fh, p.ready.type);
+    else if (incoming && p.assist.autoQ > 0 && this.timeToContact(p) < 0.32) p.char.ready(fh, 'top');
   }
 }

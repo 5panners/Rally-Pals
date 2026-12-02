@@ -7,8 +7,9 @@ export const TIMES = {
   dawn:   { top: '#5a7bd0', hor: '#ffb49a', bot: '#f6c9b5', elev: 9,  az: 110, sun: '#ffb27f', sunI: 2.0, hemiS: '#b7b4e6', hemiG: '#6d5e58', hemiI: 0.85, stars: 0.05, exp: 1.0, label: 'Dawn' },
   noon:   { top: '#2b78de', hor: '#b8e0ff', bot: '#e0f1ff', elev: 58, az: 35,  sun: '#fff3df', sunI: 2.7, hemiS: '#cfe6ff', hemiG: '#7d8a5e', hemiI: 1.0,  stars: 0,    exp: 1.0, label: 'Sunny Noon' },
   golden: { top: '#4a7fd0', hor: '#ffcd85', bot: '#ffe1b0', elev: 15, az: -60, sun: '#ffc777', sunI: 2.6, hemiS: '#c3d0f0', hemiG: '#7f6646', hemiI: 0.9,  stars: 0,    exp: 1.05, label: 'Golden Hour' },
-  dusk:   { top: '#283070', hor: '#f08a66', bot: '#c8708a', elev: 4,  az: -75, sun: '#ff9466', sunI: 1.4, hemiS: '#8a86c8', hemiG: '#3e3048', hemiI: 0.75, stars: 0.35, exp: 1.1, label: 'Dusk', night: 0.55 },
+  dusk:   { top: '#283070', hor: '#f08a66', bot: '#c8708a', elev: 4,  az: -75, sun: '#ff9466', sunI: 1.4, hemiS: '#8a86c8', hemiG: '#3e3048', hemiI: 0.75, stars: 0.35, exp: 1.1, label: 'Dusk', night: 0.75 },
   night:  { top: '#040a24', hor: '#1d2c5c', bot: '#121a38', elev: 40, az: 150, sun: '#9fb6ff', sunI: 0.5, hemiS: '#38487e', hemiG: '#1a1a2a', hemiI: 0.6,  stars: 1,    exp: 1.15, label: 'Night Lights', night: 1 },
+  sunlit: { top: '#00010a', hor: '#05060f', bot: '#05060c', elev: 45, az: 40, sun: '#ffffff', sunI: 3.4, hemiS: '#6a7090', hemiG: '#3a3a44', hemiI: 0.6, stars: 1, exp: 1.0, label: 'Sunlit Moon' },
   space:  { top: '#00010a', hor: '#070a1c', bot: '#05060c', elev: 38, az: 40,  sun: '#ffffff', sunI: 3.0, hemiS: '#5a6488', hemiG: '#2a2a33', hemiI: 0.55, stars: 1,    exp: 1.0, label: 'Moonlit Space', night: 0.85 },
 };
 const KEYS = ['top', 'hor', 'bot', 'sun', 'hemiS', 'hemiG'];
