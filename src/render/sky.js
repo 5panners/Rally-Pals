@@ -61,8 +61,8 @@ export class Sky {
     this.sunLight = new THREE.DirectionalLight(0xffffff, 2);
     this.sunLight.castShadow = true;
     const sc = this.sunLight.shadow.camera;
-    sc.left = -30; sc.right = 30; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 160;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
+    sc.left = -60; sc.right = 60; sc.top = 60; sc.bottom = -60; sc.near = 1; sc.far = 260;
+    this.sunLight.shadow.mapSize.set(4096, 4096);
     this.sunLight.shadow.bias = -0.0004; this.sunLight.shadow.normalBias = 0.03;
     this.sunLight.shadow.radius = 3;
     scene.add(this.sunLight); scene.add(this.sunLight.target);
