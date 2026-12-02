@@ -1,0 +1,10 @@
+{
+  "name": "rally-pals",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Rally Pals: a cute 3D family tennis game with 2-player split screen",
+  "scripts": {
+    "start": "node tools/serve.js 8095"
+  }
+}
