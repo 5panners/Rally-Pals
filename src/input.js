@@ -3,7 +3,33 @@ const KB = {
   kb1: { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], a: ['KeyF', 'Space'], b: ['KeyG'], lob: ['KeyR'], start: ['Escape'], label: 'Keyboard (WASD + F/G/R)' },
   kb2: { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], a: ['KeyK', 'Enter'], b: ['KeyL'], lob: ['KeyO'], start: ['KeyP'], label: 'Keyboard (Arrows + K/L/O)' },
 };
-const DEAD = 0.28;
+const DEAD = 0.25;
+const PADS = 8;
+
+// Translate any controller into one layout. Browsers report "standard" for most pads, but some
+// (for example Bluetooth Xbox pads in some browsers) use the raw layout with the D-pad as a hat axis.
+export function readPad(gp) {
+  const btn = (i) => !!gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5);
+  let x = gp.axes[0] || 0, y = gp.axes[1] || 0;
+  if (Math.hypot(x, y) < DEAD) { x = 0; y = 0; }
+  const xbox = /xbox|045e/i.test(gp.id || '');
+  let m;
+  if (gp.mapping === 'standard') m = { a: 0, b: 1, x: 2, y: 3, rb: 5, view: 8, menu: 9, dpad: [12, 13, 14, 15] };
+  else if (xbox && gp.buttons.length > 11) m = { a: 0, b: 1, x: 3, y: 4, rb: 7, view: 10, menu: 11 };
+  else m = { a: 0, b: 1, x: 2, y: 3, rb: 5, view: 8, menu: 9 };
+  if (m.dpad) {
+    const [u, d, l, r] = m.dpad;
+    if (btn(l)) x = -1; if (btn(r)) x = 1; if (btn(u)) y = -1; if (btn(d)) y = 1;
+  } else {
+    const hat = gp.axes[9];
+    if (hat !== undefined && Math.abs(hat) <= 1.01) {
+      const dirs = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
+      const d = dirs[Math.round((hat + 1) * 3.5)];
+      if (d) { if (d[0]) x = d[0]; if (d[1]) y = d[1]; }
+    }
+  }
+  return { x, y, a: btn(m.a), b: btn(m.x) || btn(m.b), lob: btn(m.y) || btn(m.rb), start: btn(m.menu), back: btn(m.b) || btn(m.view), bMenu: btn(m.b) };
+}
 
 export class Input {
   constructor() {
@@ -18,7 +44,7 @@ export class Input {
     addEventListener('blur', () => this.keys.clear());
     addEventListener('gamepadconnected', (e) => { this.onPad && this.onPad(e.gamepad, true); });
     addEventListener('gamepaddisconnected', (e) => { this.onPad && this.onPad(e.gamepad, false); });
-    this.ids = ['kb1', 'kb2', 'pad0', 'pad1', 'pad2', 'pad3'];
+    this.ids = ['kb1', 'kb2', ...Array.from({ length: PADS }, (_, i) => 'pad' + i)];
   }
   label(id) { return KB[id]?.label || `Gamepad ${Number(id.slice(3)) + 1}`; }
   padsConnected() { return (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean).length; }
@@ -37,16 +63,7 @@ export class Input {
         s.connected = true;
       } else {
         const gp = pads[Number(id.slice(3))];
-        if (gp) {
-          s.connected = true;
-          let x = gp.axes[0] || 0, y = gp.axes[1] || 0;
-          if (Math.hypot(x, y) < DEAD) { x = 0; y = 0; }
-          const btn = (i) => gp.buttons[i] && gp.buttons[i].pressed;
-          if (btn(14)) x = -1; if (btn(15)) x = 1; if (btn(12)) y = -1; if (btn(13)) y = 1;
-          s.x = x; s.y = y;
-          s.a = btn(0); s.b = btn(2) || btn(1); s.lob = btn(3) || btn(5); s.start = btn(9); s.back = btn(1) || btn(8);
-          s.bMenu = btn(1);
-        }
+        if (gp && gp.connected !== false) Object.assign(s, readPad(gp), { connected: true });
       }
       // Edges.
       s.aP = s.a && !p.a; s.bP = s.b && !p.b; s.lobP = s.lob && !p.lob; s.startP = s.start && !p.start; s.backP = s.back && !p.back;

@@ -119,7 +119,7 @@ export class Menus {
         <button class="f btn" data-a="stickers">📒 Sticker Book <small>${n}/${STICKERS.length}</small></button>
         <button class="f btn" data-a="options">⚙️ Options</button>
       </div>
-      <p class="hint">Keyboard: WASD + F/G/R · Arrows + K/L/O · or plug in gamepads</p>
+      <p class="hint">Keyboard: WASD + F/G/R · Arrows + K/L/O · Gamepad: press any button to wake it</p>
       <p class="coins">🪙 ${this.app.save.coins}</p>`, 'title');
     this.root.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => {
       this.app.audio.init();
@@ -384,10 +384,37 @@ export class Menus {
         ${this.optRow('s.reducedMotion', '🌀 Reduced motion (no shake, fewer flashes)', yes, String(S.reducedMotion))}
         ${this.optRow('s.textSize', '🔠 Text size', [1, 1.15, 1.3].map((x) => ({ id: String(x), label: x === 1 ? 'Normal' : x < 1.2 ? 'Large' : 'Extra large' })), String(S.textSize))}
       </div>
-      <button class="f btn back">◀ Back</button>`, 'optionsscr', back);
+      <div class="row-btns"><button class="f btn pads">🎮 Test controllers</button><button class="f btn back">◀ Back</button></div>`, 'optionsscr', back);
     this.wireOpts();
+    this.root.querySelector('.pads').addEventListener('click', () => this.controllers(() => this.options(back)));
     this.refresh = () => { const f = this.focus; this.options(back); this.setFocus(f, false); };
     this.root.querySelector('.back').addEventListener('click', back);
+  }
+
+  // Live readout of what the browser sees from each controller.
+  controllers(back) {
+    this.screen = 'controllers';
+    this.mount(`
+      <h1>🎮 Controller test</h1>
+      <p class="tagline">Press any button on your controller. Hold Ⓑ to go back.</p>
+      <pre class="padinfo"></pre>
+      <button class="f btn back">◀ Back</button>`, 'padscr', back);
+    this.root.querySelector('.back').addEventListener('click', back);
+    const out = this.root.querySelector('.padinfo');
+    let held = 0;
+    this.handler = (dt) => {
+      const pads = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean);
+      out.textContent = pads.length ? pads.map((g) => {
+        const s = this.app.input.dev('pad' + g.index);
+        const pressed = g.buttons.map((b, i) => (b.pressed ? i : null)).filter((i) => i !== null);
+        const game = [s.a && 'Hit', s.b && 'Slice', s.lob && 'Lob', s.start && 'Pause'].filter(Boolean);
+        return `Gamepad ${g.index + 1}: ${g.id}\nLayout: ${g.mapping || 'raw'}\nButtons down: ${pressed.join(', ') || '-'}\nAxes: ${g.axes.map((v) => v.toFixed(1)).join(' ')}\nGame sees: move ${s.x.toFixed(1)}, ${s.y.toFixed(1)}  ${game.join(' ')}`;
+      }).join('\n\n') : 'No controller seen yet.\n\n1. Click once on this page.\n2. Press a button on the controller.\n3. Still nothing? Open the game in Chrome.';
+      held = pads.some((g) => this.app.input.dev('pad' + g.index).bMenu) ? held + dt : 0;
+      const m = this.app.input.menu();
+      if (held > 0.8 || this.app.input.escP) back();
+      else if (this.app.input.enterP && m.ok) back();
+    };
   }
 
   howto(back) {

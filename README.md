@@ -23,6 +23,8 @@ Debug court viewer: `http://localhost:8095/?view=meadow` (also `beach`, `candy`,
 | Drop shot | Back + Slice | Back + Slice | Back + Slice |
 | Pause | Esc | P | Start |
 
+Gamepads wake up when you first press a button. If one misbehaves, open **Options → Test controllers**.
+
 Press early to get ready, hold to charge a power shot, and hold a direction while hitting to aim. Players join on the character screen by pressing Hit on their own keyboard half or gamepad.
 
 ## What's in it

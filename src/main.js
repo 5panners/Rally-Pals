@@ -50,6 +50,7 @@ class App {
     addEventListener('resize', () => this.resize());
     addEventListener('pointerdown', () => this.audio.init());
     this.input.onAny = () => this.audio.init();
+    this.input.onPad = (gp, on) => this.toast(on ? `🎮 Controller connected: ${gp.id.split('(')[0].trim() || 'Gamepad'} — press Ⓐ` : '🎮 Controller disconnected');
     this.clock = new THREE.Clock();
     await this.loadCourt('meadow', { time: 'golden', weather: 'clear' });
     document.getElementById('loading').style.display = 'none';
@@ -60,6 +61,13 @@ class App {
       try { this.frame(); } catch (e) { if (!this._errLogged) { console.error(e); this._errLogged = true; } }
     });
     window.__app = this;
+  }
+
+  toast(text) {
+    let el = document.getElementById('toast');
+    if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
+    el.textContent = text; el.classList.add('show');
+    clearTimeout(this.toastT); this.toastT = setTimeout(() => el.classList.remove('show'), 3500);
   }
 
   applySettings() {
