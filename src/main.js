@@ -1,6 +1,7 @@
 // Rally Pals: app shell. Renderer, court loading, split-screen cameras, menus, match lifecycle and progress.
 import * as THREE from 'three';
 import { Sky } from './render/sky.js';
+import { Post } from './render/post.js';
 import { Weather } from './render/weather.js';
 import { U, disposeTree } from './util/geo.js';
 import { COURTS } from './world/courts/index.js';
@@ -23,9 +24,10 @@ class App {
     this.save = loadSave();
     this.settings = this.save.settings;
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.post = new Post(r);
     r.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     r.setSize(innerWidth, innerHeight);
-    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMapping = THREE.NoToneMapping; // tone mapping happens in the post pass
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false;
     document.getElementById('app').appendChild(r.domElement);
@@ -240,6 +242,7 @@ class App {
     const raw = Math.min(this.clock.getDelta(), 0.05);
     const dt = raw * (this.match && !this.match.demo ? this.settings.gameSpeed : 1);
     U.time.value += raw;
+    this.post.adapt(raw);
     this.input.update();
     const pausePress = this.input.ids.some((id) => id.startsWith('pad') && this.input.dev(id).startP) || this.input.dev('kb2').startP || this.input.escP;
     if (pausePress && this.match && !this.match.demo && this.match.state !== 'over') {
@@ -258,20 +261,14 @@ class App {
     if (this.courtCtx) this.courtCtx.update(raw, this.sky.night);
     const r = this.renderer, W = innerWidth, H = innerHeight;
     r.shadowMap.needsUpdate = true;
+    const look = { night: this.sky.night };
     if (this.layout === 'split' && this.views.length === 2) {
-      r.setScissorTest(true);
       this.views.forEach((v, i) => {
-        const x = i * W / 2;
-        r.setViewport(x, 0, W / 2, H); r.setScissor(x, 0, W / 2, H);
         this.sky.dome.position.copy(v.cam.position);
-        r.render(this.scene, v.cam);
+        this.post.render(this.scene, v.cam, i * W / 2, 0, W / 2, H, look);
         r.shadowMap.needsUpdate = false;
       });
-      r.setScissorTest(false);
-    } else {
-      r.setViewport(0, 0, W, H);
-      r.render(this.scene, this.cams[0]);
-    }
+    } else this.post.render(this.scene, this.cams[0], 0, 0, W, H, look);
   }
 }
 

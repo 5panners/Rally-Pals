@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { buildCharacter, statScale } from './characters.js';
 import { C } from '../world/kit.js';
+import { contactShadow } from '../world/kit.js';
 import { clamp } from '../util/noise.js';
 
 // Per-player Assist Levels: a parent on Ace can play a child on Sprout.
@@ -60,6 +61,8 @@ export class Player {
     this.colorIdx = colorIdx;
     this.marker = markerMesh(colorIdx);
     this.root.add(this.marker);
+    this.root.add(contactShadow(1.05, 1.05, 0.55));
+    this.dustT = 0;
     // Power-up state.
     this.giant = 0; this.frozen = 0; this.magnet = false; this.bubble = false; this.pending = {};
     this.stats.sweetBonus = spec.easy ? 0.04 : 0;
@@ -117,6 +120,12 @@ export class Player {
     this.yaw += d * Math.min(1, dt * 10);
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;
+    // Little puffs kicked up when sprinting.
+    this.dustT -= dt;
+    if (sp > 2.8 && this.dustT <= 0) {
+      this.dustT = 0.13;
+      this.match.app.fx.burst(this.pos.clone().setY(0.08), { count: 2, colors: [this.match.court.dustColor || '#e8e2d0'], speed: 0.5, up: 0.45, gravity: 0.4, life: 0.5, size: 0.42, drag: 3 });
+    }
     this.char.update(dt, { speed: sp, charge: this.charge, gravity });
     this.char.rig.racket.scale.setScalar(this.giant > 0 ? 1.8 : 1);
     this.marker.userData.tag.lookAt(this.match.app.mainCamPos || new THREE.Vector3(0, 5, 20));

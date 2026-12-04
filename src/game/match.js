@@ -342,6 +342,7 @@ export class Match {
     p.char.play(smash ? 'smash' : 'swing', fh, smash ? 'smash' : type);
     this.app.audio.hit(clamp(speed / 22, 0, 1), sweet);
     this.app.audio.swish();
+    this.app.fx.impact(s.p, fire ? '#ff8a30' : sweet ? '#ffe66d' : smash ? '#bfe8ff' : '#ffffff', sweet || smash || fire ? 1.5 : 0.8);
     if (this.app.hud && !this.demo) {
       let label = smash ? 'Smash!' : fire ? 'Fireball!' : type === 'slice' ? 'Slice' : type === 'lob' ? 'Lob' : type === 'drop' ? 'Drop shot' : type === 'top' ? 'Topspin' : 'Rally shot';
       if (!smash && !fire && volley && type !== 'drop') label = 'Volley ' + label.toLowerCase();
@@ -373,6 +374,8 @@ export class Match {
       if (e.type === 'bounce') {
         const sp = Math.hypot(s.v.x, s.v.y, s.v.z);
         this.app.audio.bounce(this.court.surface, sp);
+        this.app.fx.mark(e.p, this.court.markColor || '#ffffff', sp);
+        this.ball.view.squash = Math.min(1, sp / 12);
         this.app.fx.burst(e.p, { count: 6, colors: this.court.dust || ['#ffffff'], speed: 0.8, up: 0.6, gravity: 1, life: 0.5, size: 0.3, kind: 0, drag: 3 });
         if (this.ball.view.fire) { this.app.fx.burst(e.p, { count: 16, colors: ['#ff8a2a', '#ffd34d', '#ff4a2a'], speed: 2, up: 2, gravity: 3, life: 0.6, size: 0.4 }); }
         if (this.state !== 'rally') continue;

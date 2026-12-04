@@ -23,7 +23,7 @@ export const meadow = {
   fans: { ears: ['round', 'long', 'pointy', 'round'], fur: ['#c98b55', '#f3e5d0', '#8b5a3c', '#a8a8b0', '#f0b37a', '#ffffff', '#5e4636'] },
   build() {
     const ctx = baseCourt(11, {
-      tex: grassSurface(22, 40, '#58ad42'), lines: '#fbfbf2', rough: 0.95,
+      tex: grassSurface(22, 40, '#6cbc4e'), lines: '#fbfbf2', rough: 0.95,
       net: { postColor: '#1f5a3d' },
       furniture: { wood: '#c9935c', accent: '#2f7d5a', accent2: '#ffffff' },
       scoreboards: [

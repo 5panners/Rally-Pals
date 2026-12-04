@@ -1,9 +1,9 @@
 // Shared court-building kit: surfaces, lines, net, stands, lights, scoreboard, trees, grass, flowers, water.
 import * as THREE from 'three';
-import { Batch, M, blob, taperTube, lathe, catenary, prep, swayed, instanced, painted, gradY, RoundedBoxGeometry, U } from '../util/geo.js';
+import { Batch, M, blob, taperTube, lathe, catenary, prep, swayed, addRim, instanced, painted, gradY, RoundedBoxGeometry, U } from '../util/geo.js';
 import { rng, noise2, fbm2, clamp, smooth } from '../util/noise.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { netTexture, bannerTexture, glowSprite, canvas, toTex, shade, detailNoise } from '../util/textures.js';
+import { detailTexture, netTexture, bannerTexture, glowSprite, canvas, toTex, shade, detailNoise } from '../util/textures.js';
 
 export const C = {
   L: 23.77, HL: 11.885, W: 8.23, HW: 4.115, WD: 10.97, HWD: 5.485, SERVICE: 6.40,
@@ -16,10 +16,38 @@ export const netHeightAt = (x) => {
 
 const col = (c) => new THREE.Color(c);
 
+// Soft rounded-rectangle darkening that grounds objects (cheap ambient occlusion).
+let contactTex = null, edgeTex = null;
+export function contactShadow(w, l, opacity = 0.45) {
+  if (!contactTex) {
+    const c = canvas(64, 64), x = c.getContext('2d');
+    const g = x.createRadialGradient(32, 32, 3, 32, 32, 31); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,0.45)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    contactTex = toTex(c, { wrap: false });
+  }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.008;
+  return m;
+}
+// Gradient strip along the foot of a wall: dark at the wall, fading inwards.
+export function wallShade(len, depth, opacity = 0.4) {
+  if (!edgeTex) {
+    const c = canvas(4, 64), x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.35, 'rgba(0,0,0,0.4)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 4, 64);
+    edgeTex = toTex(c, { wrap: false });
+  }
+  const geo = new THREE.PlaneGeometry(len, depth); geo.rotateX(-Math.PI / 2); geo.translate(0, 0, depth / 2); // dark edge at local z = 0
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: edgeTex, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.position.y = 0.006;
+  return m;
+}
+
 // ---------- Playing surface & lines ----------
 export function courtSurface({ tex, lineColor = '#ffffff', roughness = 0.85, apronW = C.APRON_W, apronL = C.APRON_L, doubles = true, edge = null }) {
   const g = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ map: tex.map, bumpMap: tex.bump, bumpScale: 0.6, roughness, metalness: 0 });
+  if (tex.detail) surfaceDetail(mat, tex.detail, apronW, apronL);
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(apronW, apronL), mat);
   plane.rotation.x = -Math.PI / 2; plane.receiveShadow = true;
   g.add(plane);
@@ -52,6 +80,24 @@ export function courtSurface({ tex, lineColor = '#ffffff', roughness = 0.85, apr
 }
 
 export function mergeAll(list) { const m = mergeGeometries(list, false); list.forEach((x) => x.dispose()); return m; }
+
+// Close-up grain tiled in world space over the court texture, so the ground stays crisp near the camera.
+function surfaceDetail(mat, kind, w, l) {
+  const tex = detailTexture(kind);
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uDetail = { value: tex };
+    sh.fragmentShader = 'uniform sampler2D uDetail;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec2 wuv = vMapUv * vec2(${w.toFixed(1)}, ${l.toFixed(1)});
+      float d1 = texture2D(uDetail, wuv * 0.55).r;
+      float d2 = texture2D(uDetail, wuv.yx * 0.13 + 0.37).r;
+      diffuseColor.rgb *= 0.52 + d1 * 0.62 + d2 * 0.34;
+      ${kind === 'grass' ? `
+      // Mown stripes catch the light differently from each end of the court.
+      float stripe = sign(sin(wuv.y * 3.14159 / 2.4));
+      diffuseColor.rgb *= 1.0 + stripe * clamp(normalize(vViewPosition).z, -1.0, 1.0) * 0.07;` : ''}`);
+  };
+  mat.customProgramCacheKey = () => 'surface_' + kind + w + l;
+}
 
 // ---------- Net ----------
 export function net({ postColor = '#2f5d46', tapeColor = '#ffffff', netColor = '#1d1d22' } = {}) {
@@ -300,7 +346,7 @@ export class Floodlights {
       group.add(sp, sp.target);
       this.lights.push(sp);
       const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: sprite, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-      gl.position.copy(head); gl.scale.setScalar(9);
+      gl.position.copy(head); gl.scale.setScalar(4.5);
       group.add(gl); this.glows.push(gl);
     }
     this.level = -1;
@@ -309,8 +355,8 @@ export class Floodlights {
     if (Math.abs(night - this.level) < 0.005) return;
     this.level = night;
     this.lampMat.emissiveIntensity = night * 4;
-    for (const l of this.lights) l.intensity = night * 560;
-    for (const g of this.glows) { g.material.opacity = night; g.visible = night > 0.02; }
+    for (const l of this.lights) l.intensity = night * night * 150;
+    for (const g of this.glows) { g.material.opacity = night * 0.5; g.visible = night > 0.02; }
   }
 }
 
@@ -634,7 +680,7 @@ export function treeGeo(kind, seed = 1, opts = {}) {
 export function forest(kind, specs, { variants = 3, seed = 1, shadow = true, opts = {}, sway = 0.012, near = 55 } = {}) {
   const g = new THREE.Group();
   const trunkMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'gumdrop' || kind === 'lollipop' ? 0.35 : 0.9 });
-  const crownMat = swayed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'gumdrop' || kind === 'lollipop' ? 0.25 : 0.88 }), sway, 'instance');
+  const crownMat = addRim(swayed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'gumdrop' || kind === 'lollipop' ? 0.25 : 0.88 }), sway, 'instance'), 0.75);
   // Near trees: full detail and shadows. Far trees: lighter geometry, no shadows.
   for (const far of [false, true]) {
     const set = specs.filter((s) => (Math.hypot(s.x, s.z) > near) === far);

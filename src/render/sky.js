@@ -1,14 +1,13 @@
 // Sky dome, sun/moon lighting, fog, environment reflections and drifting clouds.
 import * as THREE from 'three';
-import { blob, prep, Batch, U } from '../util/geo.js';
-import { rng } from '../util/noise.js';
+import { U } from '../util/geo.js';
 
 export const TIMES = {
   dawn:   { top: '#5a7bd0', hor: '#ffb49a', bot: '#f6c9b5', elev: 9,  az: 110, sun: '#ffb27f', sunI: 2.0, hemiS: '#b7b4e6', hemiG: '#6d5e58', hemiI: 0.85, stars: 0.05, exp: 1.0, label: 'Dawn' },
   noon:   { top: '#2b78de', hor: '#b8e0ff', bot: '#e0f1ff', elev: 58, az: 35,  sun: '#fff3df', sunI: 2.7, hemiS: '#cfe6ff', hemiG: '#7d8a5e', hemiI: 1.0,  stars: 0,    exp: 1.0, label: 'Sunny Noon' },
-  golden: { top: '#4a7fd0', hor: '#ffcd85', bot: '#ffe1b0', elev: 15, az: -60, sun: '#ffc777', sunI: 2.6, hemiS: '#c3d0f0', hemiG: '#7f6646', hemiI: 0.9,  stars: 0,    exp: 1.05, label: 'Golden Hour' },
-  dusk:   { top: '#283070', hor: '#f08a66', bot: '#c8708a', elev: 4,  az: -75, sun: '#ff9466', sunI: 1.4, hemiS: '#8a86c8', hemiG: '#3e3048', hemiI: 0.75, stars: 0.35, exp: 1.1, label: 'Dusk', night: 0.75 },
-  night:  { top: '#040a24', hor: '#1d2c5c', bot: '#121a38', elev: 40, az: 150, sun: '#9fb6ff', sunI: 0.5, hemiS: '#38487e', hemiG: '#1a1a2a', hemiI: 0.6,  stars: 1,    exp: 1.15, label: 'Night Lights', night: 1 },
+  golden: { top: '#3f7fd8', hor: '#ffcf8c', bot: '#ffe1b0', elev: 25, az: -60, sun: '#ffc777', sunI: 3.0, hemiS: '#c3d4f8', hemiG: '#8a7250', hemiI: 1.15,  stars: 0,    exp: 1.05, label: 'Golden Hour' },
+  dusk:   { top: '#283070', hor: '#f08a66', bot: '#c8708a', elev: 4,  az: -75, sun: '#ff9466', sunI: 1.4, hemiS: '#8a86c8', hemiG: '#3e3048', hemiI: 0.75, stars: 0.35, exp: 1.0, label: 'Dusk', night: 0.75 },
+  night:  { top: '#040a24', hor: '#1d2c5c', bot: '#121a38', elev: 40, az: 150, sun: '#9fb6ff', sunI: 0.5, hemiS: '#38487e', hemiG: '#1a1a2a', hemiI: 0.6,  stars: 1,    exp: 1.0, label: 'Night Lights', night: 1 },
   sunlit: { top: '#00010a', hor: '#05060f', bot: '#05060c', elev: 45, az: 40, sun: '#ffffff', sunI: 3.4, hemiS: '#6a7090', hemiG: '#3a3a44', hemiI: 0.6, stars: 1, exp: 1.0, label: 'Sunlit Moon' },
   space:  { top: '#00010a', hor: '#070a1c', bot: '#05060c', elev: 38, az: 40,  sun: '#ffffff', sunI: 3.0, hemiS: '#5a6488', hemiG: '#2a2a33', hemiI: 0.55, stars: 1,    exp: 1.0, label: 'Moonlit Space', night: 0.85 },
 };
@@ -19,8 +18,13 @@ varying vec3 vDir;
 void main(){ vDir = normalize(position); vec4 p = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w; }`;
 const skyFrag = `
 uniform vec3 uTop, uHor, uBot, uSunDir, uSunCol; uniform float uStars, uTime, uSunSize, uOver;
+uniform float uCover, uCandy, uNightK; uniform vec2 uWind;
 varying vec3 vDir;
 float hash(vec3 p){ p = fract(p*0.3183099+0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
+float cfbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vn(p); p = mat2(1.6,1.2,-1.2,1.6) * p; a *= 0.52; } return s; }
 void main(){
   vec3 d = normalize(vDir);
   float h = d.y;
@@ -38,6 +42,25 @@ void main(){
       col += vec3(1.0, 0.95, 0.85) * smoothstep(0.35, 0.0, length(f)) * tw * uStars * smoothstep(0.0, 0.25, h) * (1.0-uOver);
     }
   }
+  // Billowy cumulus, lit from the sun's side.
+  if (uCover > 0.0 && h > 0.0) {
+    vec2 uv = d.xz / (h + 0.22) * 1.25 + uTime * (0.004 + uWind * 0.006);
+    float billow = cfbm(uv * 2.6 + 7.3) * 0.22;
+    float n = cfbm(uv) + billow - 0.11;
+    float thresh = mix(0.74, 0.38, clamp(uCover + uOver * 0.5, 0.0, 1.0));
+    float a = smoothstep(thresh, thresh + 0.09, n);
+    float n2 = cfbm(uv + normalize(uSunDir.xz + 1e-4) * 0.16) + billow - 0.11;
+    float lit = clamp(0.62 + (n - n2) * 3.2, 0.0, 1.0);
+    vec3 shade = mix(uHor, uTop, 0.35) * 0.95 + 0.05;
+    vec3 bright = mix(vec3(1.05), uSunCol * 1.15, 0.35) * mix(1.0, 0.28, uNightK);
+    if (uCandy > 0.0) {
+      vec3 tint = 0.5 + 0.5 * cos(6.2831 * (vn(uv * 0.7) * 1.4 + vec3(0.0, 0.33, 0.62)));
+      bright = mix(bright, mix(vec3(1.0), tint, 0.45), uCandy);
+    }
+    vec3 cc = mix(shade, bright, lit) + uSunCol * pow(sd, 12.0) * 0.45 * (1.0 - a * 0.6);
+    cc = mix(cc, vec3(0.62, 0.66, 0.72), uOver * 0.6);
+    col = mix(col, cc, a * smoothstep(0.015, 0.16, h) * 0.96);
+  }
   col = mix(col, vec3(dot(col, vec3(0.3,0.5,0.2))) * 0.95 + 0.04, uOver*0.55);
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
@@ -50,11 +73,12 @@ export class Sky {
       uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uBot: { value: new THREE.Color() },
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() },
       uStars: { value: 0 }, uTime: U.time, uSunSize: { value: 0.0009 }, uOver: { value: 0 },
+      uCover: { value: 0.45 }, uCandy: { value: 0 }, uNightK: { value: 0 }, uWind: U.wind,
     };
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 24), new THREE.ShaderMaterial({
       uniforms: this.uniforms, vertexShader: skyVert, fragmentShader: skyFrag, side: THREE.BackSide, depthWrite: false, fog: false,
     }));
-    this.dome.renderOrder = -10; this.dome.frustumCulled = false;
+    this.dome.renderOrder = 1000; this.dome.frustumCulled = false; // last, so only visible sky pixels are shaded
     scene.add(this.dome);
 
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
@@ -62,12 +86,12 @@ export class Sky {
     this.sunLight = new THREE.DirectionalLight(0xffffff, 2);
     this.sunLight.castShadow = true;
     const sc = this.sunLight.shadow.camera;
-    sc.left = -60; sc.right = 60; sc.top = 60; sc.bottom = -60; sc.near = 1; sc.far = 260;
-    this.sunLight.shadow.mapSize.set(4096, 4096);
+    sc.left = -46; sc.right = 46; sc.top = 46; sc.bottom = -46; sc.near = 1; sc.far = 220;
+    this.sunLight.shadow.mapSize.set(3072, 3072);
     this.sunLight.shadow.bias = -0.0004; this.sunLight.shadow.normalBias = 0.03;
     this.sunLight.shadow.radius = 3;
     scene.add(this.sunLight); scene.add(this.sunLight.target);
-    scene.fog = new THREE.Fog(0xffffff, 90, 600);
+    scene.fog = new THREE.Fog(0xffffff, 48, 520);
 
     this.pmrem = new THREE.PMREMGenerator(renderer);
     this.envScene = new THREE.Scene();
@@ -77,7 +101,7 @@ export class Sky {
 
     this.state = {}; this.from = null; this.to = null; this.blendT = 1;
     this.overcast = 0; this.night = 0; this.cycle = false; this.cycleT = 0;
-    this.envTimer = 0; this.clouds = null;
+    this.envTimer = 0;
     this.apply(TIMES.noon); this.current = 'noon';
   }
 
@@ -126,7 +150,9 @@ export class Sky {
     this.hemi.color.copy(s.hemiS).lerp(grey, o * 0.4);
     this.hemi.groundColor.copy(s.hemiG);
     this.hemi.intensity = s.hemiI * (1 + o * 0.25);
-    this.scene.fog.color.copy(u.uHor.value);
+    this.scene.fog.color.copy(u.uHor.value).lerp(u.uTop.value, 0.22);
+    u.uNightK.value = s.night || 0;
+    U.rim.value.copy(s.hemiS).multiplyScalar(0.45).add(new THREE.Color().copy(s.sun).multiplyScalar(0.12 * s.sunI));
     this.renderer.toneMappingExposure = s.exp;
     this.night = s.night;
     this.sunDir = dir;
@@ -141,39 +167,11 @@ export class Sky {
     this.scene.environmentIntensity = 0.55;
   }
 
-  // Puffy clouds built from merged noisy blobs. style: 'fluffy' | 'candy' | 'none' | 'wisp'
-  buildClouds(style = 'fluffy', seed = 5) {
-    if (this.clouds) { this.scene.remove(this.clouds); this.clouds.traverse((o) => o.geometry && o.geometry.dispose()); this.clouds = null; }
-    if (style === 'none') return;
-    const r = rng(seed);
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, emissive: 0xffffff, emissiveIntensity: 0.18, fog: true });
-    const group = new THREE.Group();
-    const tints = style === 'candy' ? ['#ffd1ea', '#d8ccff', '#c9f1ff', '#fff0c9'] : ['#ffffff'];
-    const count = style === 'wisp' ? 10 : 16;
-    for (let i = 0; i < count; i++) {
-      const b = new Batch({ m: mat }, { shadow: false });
-      const tint = new THREE.Color(r.pick(tints));
-      const puffs = style === 'wisp' ? 4 : r.int(5, 9);
-      const len = r.range(14, 30);
-      for (let k = 0; k < puffs; k++) {
-        const t = k / (puffs - 1) - 0.5;
-        const rad = (1 - Math.abs(t) * 1.1) * r.range(5, 8) + 2;
-        const g = blob(rad, 2, 0.22, 1.2, r() * 50, [1, style === 'wisp' ? 0.35 : 0.75, 0.9]);
-        const shadeC = tint.clone();
-        b.add('m', g, (p) => {
-          const k2 = THREE.MathUtils.clamp((p.y + rad * 0.2) / (rad * 0.9), 0, 1);
-          return shadeC.clone().multiplyScalar(0.78 + k2 * 0.22);
-        }, new THREE.Matrix4().makeTranslation(t * len, Math.max(0, (0.5 - Math.abs(t)) * rad * 0.6) + r.range(-1, 1), r.range(-3, 3)));
-      }
-      const c = b.build('cloud');
-      const ang = r() * Math.PI * 2, dist = r.range(180, 420);
-      c.position.set(Math.cos(ang) * dist, r.range(70, 140), Math.sin(ang) * dist);
-      c.rotation.y = r() * Math.PI;
-      c.userData = { ang, dist, speed: r.range(0.004, 0.01) };
-      group.add(c);
-    }
-    this.clouds = group;
-    this.scene.add(group);
+  // Clouds are drawn by the sky shader. style: 'fluffy' | 'candy' | 'none' | 'wisp'
+  buildClouds(style = 'fluffy') {
+    this.uniforms.uCover.value = style === 'none' ? 0 : style === 'wisp' ? 0.28 : style === 'candy' ? 0.5 : 0.42;
+    this.uniforms.uCandy.value = style === 'candy' ? 1 : 0;
+    this.refreshEnv();
   }
 
   update(dt, cameraPos) {
@@ -194,11 +192,5 @@ export class Sky {
       this.envTimer += dt; if (ease > 0 && this.envTimer > 1.5) { this.envTimer = 0; this.refreshEnv(); }
     }
     if (cameraPos) this.dome.position.copy(cameraPos);
-    if (this.clouds) {
-      for (const c of this.clouds.children) {
-        const d = c.userData; d.ang += d.speed * dt * (1 + U.wind.value.length());
-        c.position.x = Math.cos(d.ang) * d.dist; c.position.z = Math.sin(d.ang) * d.dist;
-      }
-    }
   }
 }

@@ -1,6 +1,6 @@
 // Instanced animated spectators that follow the ball and react to every moment of play.
 import * as THREE from 'three';
-import { M, prep, lathe } from '../util/geo.js';
+import { M, prep, lathe, addRim } from '../util/geo.js';
 import { mergeAll } from '../world/kit.js';
 import { rng } from '../util/noise.js';
 
@@ -50,7 +50,7 @@ export class Crowd {
     }
     this.fans = fans;
     const n = Math.max(1, fans.length);
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
+    const mat = addRim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }), 0.6);
     const mk = (geo, count = n) => { const im = new THREE.InstancedMesh(geo, mat, Math.max(1, count)); im.count = count; im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; this.group.add(im); return im; };
     const bodyG = mergeAll([prep(lathe([[0.01, 0], [0.18, 0.02], [0.22, 0.15], [0.2, 0.32], [0.13, 0.44], [0.01, 0.47]], 10), '#ffffff')]);
     this.body = mk(bodyG);

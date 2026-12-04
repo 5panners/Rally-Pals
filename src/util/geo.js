@@ -10,7 +10,24 @@ export { THREE, RoundedBoxGeometry };
 export const U = {
   time: { value: 0 },
   wind: { value: new THREE.Vector2(0.3, 0.1) },
+  rim: { value: new THREE.Color(0.35, 0.4, 0.5) },
 };
+
+// Soft fresnel rim light tinted by the sky: separates round shapes from the background.
+export function addRim(mat, k = 0.5) {
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey.bind(mat);
+  mat.onBeforeCompile = (sh, r) => {
+    prev.call(mat, sh, r);
+    sh.uniforms.uRim = U.rim;
+    sh.fragmentShader = 'uniform vec3 uRim;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      float rimF = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
+      outgoingLight += uRim * rimF * ${k.toFixed(2)} * (diffuseColor.rgb * 0.8 + 0.2);
+      #include <opaque_fragment>`);
+  };
+  const key = prevKey();
+  mat.customProgramCacheKey = () => key + '_rim' + k;
+  return mat;
+}
 
 const _e = new THREE.Euler();
 const _q = new THREE.Quaternion();
@@ -64,11 +81,11 @@ export function gradY(bottom, top, y0, y1) {
 }
 
 export const MATS = () => ({
-  matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 }),
-  gloss: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0 }),
+  matte: addRim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 }), 0.3),
+  gloss: addRim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0 }), 0.5),
   metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.75 }),
   glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-  leaf: swayed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), 0.018, 'world'),
+  leaf: addRim(swayed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), 0.018, 'world'), 0.7),
   cloth: swayed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), 0.05, 'world'),
   glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.45 }),
 });
@@ -201,7 +218,7 @@ export function instanced(geo, mat, items, { shadow = false, receive = true } = 
   return mesh;
 }
 
-export function disposeTree(obj) {
+export function disposeTree(obj) { // cached detail textures are not material maps, so they survive
   obj.traverse((o) => {
     if (o.geometry) o.geometry.dispose();
     const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];

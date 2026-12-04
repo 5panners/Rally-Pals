@@ -63,7 +63,7 @@ export function grassSurface(W, L, base = '#4fa83d') {
     o[0] = g[0] * (1 - t) + dirt[0] * t; o[1] = g[1] * (1 - t) + dirt[1] * t; o[2] = g[2] * (1 - t) + dirt[2] * t;
     o[3] = 0.5 + n * 2;
   }, true);
-  return { map: toTex(c, { wrap: false }), bump: toTex(b, { srgb: false, wrap: false }) };
+  return { map: toTex(c, { wrap: false }), bump: toTex(b, { srgb: false, wrap: false }), detail: 'grass' };
 }
 
 export function claySurface(W, L, base = '#c8643b', sprinkles = null) {
@@ -88,7 +88,7 @@ export function claySurface(W, L, base = '#c8643b', sprinkles = null) {
       ctx.beginPath(); ctx.roundRect(-3, -1, 6, 2, 1); ctx.fill(); ctx.restore();
     }
   }
-  return { map: toTex(c, { wrap: false }), bump: toTex(b, { srgb: false, wrap: false }) };
+  return { map: toTex(c, { wrap: false }), bump: toTex(b, { srgb: false, wrap: false }), detail: 'clay' };
 }
 
 // Acrylic hard court: inner colour for the court rectangle, outer for the run-off.
@@ -101,7 +101,7 @@ export function hardSurface(W, L, inner = '#3f7fc2', outer = '#3c8a5a', courtW =
     const n = noise2(wx * 40, wz * 40) * 0.035 + fbm2(wx * 0.8, wz * 0.8, 3) * 0.05;
     o[0] = base.r * (1 + n); o[1] = base.g * (1 + n); o[2] = base.b * (1 + n); o[3] = 0.5 + n * 4;
   }, true);
-  return { map: toTex(c, { wrap: false }), bump: toTex(b, { srgb: false, wrap: false }) };
+  return { map: toTex(c, { wrap: false }), bump: toTex(b, { srgb: false, wrap: false }), detail: 'hard' };
 }
 
 export function sandSurface(W, L, base = '#ecd3a0') {
@@ -112,7 +112,33 @@ export function sandSurface(W, L, base = '#ecd3a0') {
     const n = fbm2(wx * 3, wz * 3, 4) * 0.08 + noise2(wx * 50, wz * 50) * 0.07 + ripple;
     o[0] = col.r * (1 + n); o[1] = col.g * (1 + n); o[2] = col.b * (1 + n * 1.2); o[3] = 0.5 + n * 3;
   }, true);
-  return { map: toTex(c, { wrap: false }), bump: toTex(b, { srgb: false, wrap: false }) };
+  return { map: toTex(c, { wrap: false }), bump: toTex(b, { srgb: false, wrap: false }), detail: 'sand' };
+}
+
+// Tileable close-up grain used by the court shader (mid grey = neutral).
+const detailCache = {};
+export function detailTexture(kind) {
+  if (detailCache[kind]) return detailCache[kind];
+  const S = 512, c = canvas(S, S), x = c.getContext('2d'), r = rng(kind.length * 97 + 5);
+  x.fillStyle = 'rgb(128,128,128)'; x.fillRect(0, 0, S, S);
+  const wrap = (fn, px, py) => { for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) if (px + ox > -20 && px + ox < S + 20 && py + oy > -20 && py + oy < S + 20) fn(px + ox, py + oy); };
+  if (kind === 'grass') {
+    x.lineCap = 'round';
+    for (let i = 0; i < 9000; i++) {
+      const px = r() * S, py = r() * S, a = -Math.PI / 2 + (r() - 0.5) * 1.4, len = 5 + r() * 11;
+      const v = Math.floor(60 + r() * 175);
+      x.strokeStyle = `rgb(${v},${v},${v})`; x.lineWidth = 1 + r() * 1.8;
+      wrap((ax, ay) => { x.beginPath(); x.moveTo(ax, ay); x.lineTo(ax + Math.cos(a) * len, ay + Math.sin(a) * len); x.stroke(); }, px, py);
+    }
+  } else {
+    const n = kind === 'hard' ? 5000 : 7000, max = kind === 'hard' ? 1.6 : 3.2, spread = kind === 'hard' ? 60 : 110;
+    for (let i = 0; i < n; i++) {
+      const px = r() * S, py = r() * S, rad = 0.6 + r() * max, v = Math.floor(128 + (r() - 0.5) * 2 * spread);
+      x.fillStyle = `rgb(${v},${v},${v})`;
+      wrap((ax, ay) => { x.beginPath(); x.arc(ax, ay, rad, 0, Math.PI * 2); x.fill(); }, px, py);
+    }
+  }
+  return (detailCache[kind] = toTex(c, { srgb: false }));
 }
 
 // Wooden deck planks (tileable). Planks run along V.

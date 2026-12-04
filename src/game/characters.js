@@ -1,6 +1,6 @@
 // Selectable characters: chunky, round animal pals built procedurally, with outlines, blinking eyes and animation.
 import * as THREE from 'three';
-import { M, prep, blob, lathe, taperTube, RoundedBoxGeometry } from '../util/geo.js';
+import { M, prep, blob, lathe, taperTube, RoundedBoxGeometry, addRim } from '../util/geo.js';
 import { mergeAll } from '../world/kit.js';
 import { noise3, clamp } from '../util/noise.js';
 import { canvas, toTex, glowSprite } from '../util/textures.js';
@@ -28,8 +28,8 @@ const outlineMat = new THREE.ShaderMaterial({
   fragmentShader: `uniform vec3 uC; void main(){ gl_FragColor = vec4(uC, 1.0); }`,
   side: THREE.BackSide,
 });
-const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 });
-const glossMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.15, metalness: 0 });
+const bodyMat = addRim(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.58, metalness: 0, clearcoat: 0.35, clearcoatRoughness: 0.35 }), 0.9);
+const glossMat = addRim(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.18, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 }), 0.5);
 
 function mesh(parts, mat = bodyMat, outline = true) {
   const g = mergeAll(parts);

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Batch, MATS } from '../../util/geo.js';
 import { rng } from '../../util/noise.js';
-import { courtSurface, net, courtFurniture, perimeterBoards, Floodlights, Scoreboard, C } from '../kit.js';
+import { contactShadow, wallShade, courtSurface, net, courtFurniture, perimeterBoards, Floodlights, Scoreboard, C } from '../kit.js';
 
 export function baseCourt(seed, t) {
   const r = rng(seed);
@@ -15,6 +15,15 @@ export function baseCourt(seed, t) {
   group.add(surf.group);
   group.add(net(t.net || {}));
   courtFurniture(near, t.furniture || {});
+  // Ground everything: shade under the net, furniture and around the run-off edges.
+  const W = t.apronW || C.APRON_W, L = t.apronL || C.APRON_L;
+  const strip = contactShadow(C.POST_X * 2.15, 0.9, 0.35); group.add(strip);
+  for (const [x, z, w, l] of [[-(C.POST_X + 1), 0, 1.9, 1.9], [C.POST_X + 1.3, 1.6, 1.4, 2.8], [C.POST_X + 1.3, -1.6, 1.4, 2.8]]) {
+    const m = contactShadow(w, l, 0.5); m.position.set(x, 0.009, z); group.add(m);
+  }
+  for (const [x, z, ry, len] of [[0, -L / 2, 0, W], [0, L / 2, Math.PI, W], [-W / 2, 0, Math.PI / 2, L], [W / 2, 0, -Math.PI / 2, L]]) {
+    const m = wallShade(len, 2.4, 0.42); m.position.set(x, 0.006, z); m.rotation.y = ry; group.add(m);
+  }
   if (t.boards) perimeterBoards(group, near, t.boards, { frame: t.boardFrame || '#21523b', h: t.boardH || 0.9 });
   const spots = t.floodSpots || [{ x: -13.8, z: -21.5 }, { x: 13.8, z: -21.5 }, { x: -13.8, z: 21.5 }, { x: 13.8, z: 21.5 }];
   const floods = t.floods === false ? null : new Floodlights(group, near, spots, t.floodOpts || {});

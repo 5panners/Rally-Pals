@@ -35,6 +35,7 @@ Press early to get ready, hold to charge a power shot, and hold a direction whil
 - **Crowd:** instanced spectators follow the ball, lean in on long rallies, cheer, gasp, "ooh", "aww", clap and do Mexican waves. They hold umbrellas in rain, wear beanies in snow and sunglasses in sunshine.
 - **Power-ups (Off / Mild / Party):** Giant Racket, Fireball, Bubble Ball, Banana Bounce, Freeze, Twin Ball and Magnet. Gift boxes spawn on the trailing player's side.
 - **Scoring:** Quick Rally (first to 7), Short Match (first to 3 games, no-ad) or Classic Set (deuce and tiebreak). The cooperative Family Rally Stars score, a sticker book and coins carry across matches.
+- **Graphics:** anti-aliased HDR rendering with soft bloom and colour grading, shader cumulus clouds, sky-tinted rim light, close-up ground detail, contact shadows, ball ribbon trail, hit flashes and bounce marks. The 3D resolution scales itself down on slower machines.
 - **Accessibility:** colour-blind-safe player markers (blue circle and orange triangle), a high-contrast ball, game speed down to 70%, reduced motion, text size and announcer subtitles.
 
 All art, geometry, textures, music and sound are generated in code.
