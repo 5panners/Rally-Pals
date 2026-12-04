@@ -49,9 +49,12 @@ export class Crowd {
       });
     }
     this.fans = fans;
+    // Fixed bounds (seats plus jumping room) let whole stands be culled when off screen.
+    const bounds = new THREE.Box3().setFromPoints(seats.map((s) => new THREE.Vector3().setFromMatrixPosition(s.m))).getBoundingSphere(new THREE.Sphere());
+    bounds.radius += 2;
     const n = Math.max(1, fans.length);
     const mat = addRim(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }), 0.6);
-    const mk = (geo, count = n) => { const im = new THREE.InstancedMesh(geo, mat, Math.max(1, count)); im.count = count; im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; this.group.add(im); return im; };
+    const mk = (geo, count = n) => { const im = new THREE.InstancedMesh(geo, mat, Math.max(1, count)); im.count = count; im.castShadow = false; im.receiveShadow = true; im.boundingSphere = bounds; this.group.add(im); return im; };
     const bodyG = mergeAll([prep(lathe([[0.01, 0], [0.18, 0.02], [0.22, 0.15], [0.2, 0.32], [0.13, 0.44], [0.01, 0.47]], 10), '#ffffff')]);
     this.body = mk(bodyG);
     this.head = mk(headGeo());
@@ -175,4 +178,33 @@ export class Crowd {
     this.body.material.dispose();
     this.group.parent && this.group.parent.remove(this.group);
   }
+}
+
+// One Crowd per stand, so each can be culled; half of them animate on alternate frames.
+export class CrowdSet {
+  constructor(scene, seats, style, opts = {}) {
+    this.group = new THREE.Group(); scene.add(this.group);
+    const zones = new Map();
+    const v = new THREE.Vector3();
+    for (const s of seats) {
+      v.setFromMatrixPosition(s.m);
+      const key = v.x < -10 ? 'west' : v.x > 10 ? 'east' : v.z < 0 ? 'north' : 'south';
+      (zones.get(key) || zones.set(key, []).get(key)).push(s);
+    }
+    this.parts = [...zones.values()].map((list, i) => { const c = new Crowd(scene, list, style, { ...opts, seed: 7 + i * 13 }); this.group.add(c.group); return c; });
+    this.owed = this.parts.map(() => 0); this.frame = 0;
+  }
+  set tension(x) { for (const c of this.parts) c.tension = x; }
+  react(...a) { for (const c of this.parts) c.react(...a); }
+  setTeamColors(colors) { for (const c of this.parts) c.setTeamColors(colors); }
+  setWeather(w) { for (const c of this.parts) c.setWeather(w); }
+  update(dt, ball) {
+    this.frame++;
+    this.parts.forEach((c, i) => {
+      this.owed[i] += dt;
+      if ((this.frame + i) % 2) return;
+      c.update(this.owed[i], ball); this.owed[i] = 0;
+    });
+  }
+  dispose() { for (const c of this.parts) c.dispose(); this.group.parent?.remove(this.group); }
 }

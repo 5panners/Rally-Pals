@@ -48,7 +48,7 @@ export const lodge = {
 
     const snowA = new THREE.Color('#f4f8ff'), snowB = new THREE.Color('#c9d9f0'), rock = new THREE.Color('#6f6a70');
     group.add(terrain({
-      size: 800, segs: 240, height: heightFn, roughness: 0.75,
+      size: 800, segs: 160, height: heightFn, roughness: 0.75,
       color: (x, y, z, ny) => {
         let c = snowA.clone().lerp(snowB, clamp((1 - ny) * 3 + fbm2(x * 0.05, z * 0.05) * 0.3, 0, 1));
         if (ny < 0.75) c.lerp(rock, smooth(0.75, 0.55, ny));

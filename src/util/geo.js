@@ -104,15 +104,23 @@ export class Batch {
     const group = new THREE.Group(); group.name = name;
     for (const [k, list] of Object.entries(this.parts)) {
       if (!list.length) continue;
-      // Merge in chunks to keep each buffer reasonable.
-      for (let i = 0; i < list.length; i += 400) {
-        const g = mergeGeometries(list.slice(i, i + 400), false);
+      // Merge by map region so off-screen scenery is culled.
+      const cells = new Map();
+      for (const part of list) {
+        part.computeBoundingBox();
+        const bb = part.boundingBox, cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
+        const key = name === 'near' || name === 'far' ? (cx < 0 ? 'w' : 'e') + Math.max(-2, Math.min(1, Math.floor(cz / 28))) : 'all';
+        (cells.get(key) || cells.set(key, []).get(key)).push(part);
+      }
+      for (const cell of cells.values()) {
+        const g = mergeGeometries(cell, false);
         if (!g) { console.warn('merge failed', k); continue; }
         g.computeBoundingSphere();
         const mesh = new THREE.Mesh(g, this.mats[k]);
         mesh.castShadow = this.shadow && k !== 'glow' && k !== 'glass';
         mesh.receiveShadow = this.receive;
         mesh.name = name + ':' + k;
+        if (name === 'near' || name === 'far') { mesh.matrixAutoUpdate = false; }
         group.add(mesh);
       }
       list.forEach((g) => g.dispose());

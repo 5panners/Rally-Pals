@@ -5,7 +5,7 @@ import { Post } from './render/post.js';
 import { Weather } from './render/weather.js';
 import { U, disposeTree } from './util/geo.js';
 import { COURTS } from './world/courts/index.js';
-import { Crowd } from './game/crowd.js';
+import { CrowdSet } from './game/crowd.js';
 import { FX } from './game/fx.js';
 import { Match } from './game/match.js';
 import { CHARACTERS, makePortraits } from './game/characters.js';
@@ -79,7 +79,7 @@ class App {
       if (this.crowd) { this.crowd.dispose(); this.crowd = null; }
       this.courtCtx = def.build();
       this.scene.add(this.courtCtx.group);
-      this.crowd = new Crowd(this.scene, this.courtCtx.seats, def.fans, { fill: 0.8 });
+      this.crowd = new CrowdSet(this.scene, this.courtCtx.seats, def.fans, { fill: 0.8 });
       this.courtId = id;
     }
     this.courtDef = def;
@@ -91,6 +91,7 @@ class App {
     const w = weather === 'random' ? def.weathers[Math.floor(Math.random() * def.weathers.length)] : weather;
     this.weather.set(w, { effects: weatherFx, sunDir: this.sky.sunDir });
     this.weatherType = w;
+    this.shadowFrames = 3;
     this.sky.setOvercast(w === 'rain' ? 0.7 : w === 'snow' ? 0.35 : 0);
     this.crowd.setWeather({ rain: w === 'rain', snow: w === 'snow' || id === 'lodge', sunny: (t === 'noon' || t === 'golden') && w === 'clear' });
   }
@@ -233,6 +234,8 @@ class App {
 
   resize() {
     const w = innerWidth, h = innerHeight;
+    // Pixel budget: sharp on small windows, capped on big retina screens.
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, Math.sqrt(2.4e6 / (w * h))));
     this.renderer.setSize(w, h);
     for (const c of this.cams) { c.aspect = this.layout === 'split' ? w / 2 / h : w / h; c.fov = this.layout === 'split' ? 60 : 52; c.updateProjectionMatrix(); }
   }
@@ -260,7 +263,11 @@ class App {
     this.weather.update(raw, this.sky);
     if (this.courtCtx) this.courtCtx.update(raw, this.sky.night);
     const r = this.renderer, W = innerWidth, H = innerHeight;
-    r.shadowMap.needsUpdate = true;
+    // The scenery never moves, so its shadow map is only redrawn when the court or sun changes.
+    const sun = this.sky.sunDir;
+    if (!this.shadowSun || this.shadowSun.dot(sun) < 0.99995) { (this.shadowSun ||= sun.clone()).copy(sun); this.shadowFrames = Math.max(this.shadowFrames || 0, 1); }
+    r.shadowMap.needsUpdate = this.shadowFrames > 0;
+    if (this.shadowFrames > 0) this.shadowFrames--;
     const look = { night: this.sky.night };
     if (this.layout === 'split' && this.views.length === 2) {
       this.views.forEach((v, i) => {

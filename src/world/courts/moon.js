@@ -61,7 +61,7 @@ export const moon = {
 
     const dustA = new THREE.Color('#b9bcc6'), dustB = new THREE.Color('#8a8e9a'), dark = new THREE.Color('#5e626e');
     group.add(terrain({
-      size: 800, segs: 260, height: heightFn, roughness: 1,
+      size: 800, segs: 180, height: heightFn, roughness: 1,
       color: (x, y, z, ny) => {
         const n = fbm2(x * 0.05, z * 0.05, 4);
         let c = dustA.clone().lerp(dustB, clamp(n + 0.4, 0, 1));

@@ -204,7 +204,7 @@ export class Weather {
   }
 
   // Ball wind force (m/s^2) when weather effects are on.
-  get ballWind() { return this.effects ? U.wind.value.clone().multiplyScalar(0.45) : new THREE.Vector2(); }
+  get ballWind() { const v = (this._bw ||= new THREE.Vector2()); return this.effects ? v.copy(U.wind.value).multiplyScalar(0.45) : v.set(0, 0); }
   get skid() { return this.effects ? this.wet : 0; }
 
   update(dt, sky) {

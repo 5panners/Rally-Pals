@@ -520,7 +520,8 @@ export class Match {
     const w = this.app.weather;
     if (w) { this.env.wind.copy(w.ballWind); this.env.skid = w.skid; }
     if (this.state === 'intro') {
-      if (this.stateT < 0.05) {
+      if (!this.introDone) {
+        this.introDone = true;
         for (const t of this.teams) t.players.forEach((p, i) => { p.place((i - (t.players.length - 1) / 2) * 3, t.side * (C.HL - 1)); p.char.play('wave'); });
         if (this.app.hud && !this.demo) this.app.hud.banner(this.court.name, { style: 'title', sub: `${this.teams[0].name}  vs  ${this.teams[1].name}` });
         this.app.audio.say(this.demo ? '' : `Welcome to ${this.court.name}! ${this.teams[0].name} versus ${this.teams[1].name}.`);

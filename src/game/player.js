@@ -43,6 +43,8 @@ function markerMesh(colorIdx) {
   return g;
 }
 
+const _want = new THREE.Vector3(), _to = new THREE.Vector3();
+
 export class Player {
   constructor(match, { spec, team, slot = null, assist = 'sprout', cpu = 'pro', lane = 0, colorIdx = 2, name }) {
     this.match = match; this.spec = spec; this.team = team; this.slot = slot; this.lane = lane;
@@ -62,6 +64,8 @@ export class Player {
     this.marker = markerMesh(colorIdx);
     this.root.add(this.marker);
     this.root.add(contactShadow(1.05, 1.05, 0.55));
+    this.sunShadow = contactShadow(1, 1, 0.4); this.sunShadow.position.y = 0.007;
+    this.root.add(this.sunShadow);
     this.dustT = 0;
     // Power-up state.
     this.giant = 0; this.frozen = 0; this.magnet = false; this.bubble = false; this.pending = {};
@@ -81,10 +85,10 @@ export class Player {
   move(dt, mx, mz, { slow = 1, assistTarget = null, assistStrength = 0 } = {}) {
     let speed = this.stats.speed * (this.human ? this.assist.speedBoost : this.cpu.speed) * slow;
     if (this.charge > 0) speed *= 1 - 0.45 * this.charge;
-    const want = new THREE.Vector3(mx, 0, mz);
+    const want = _want.set(mx, 0, mz);
     if (want.lengthSq() > 1) want.normalize();
     if (assistTarget && assistStrength > 0) {
-      const to = new THREE.Vector3(assistTarget.x - this.pos.x, 0, assistTarget.z - this.pos.z);
+      const to = _to.set(assistTarget.x - this.pos.x, 0, assistTarget.z - this.pos.z);
       const d = to.length();
       if (d > 0.08) {
         to.multiplyScalar(1 / d).multiplyScalar(Math.min(1, d / 0.6));
@@ -120,6 +124,13 @@ export class Player {
     this.yaw += d * Math.min(1, dt * 10);
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.yaw;
+    // Cheap cast shadow: a soft ellipse stretched away from the sun.
+    const sun = this.match.app.sky.sunDir, flat = Math.hypot(sun.x, sun.z) || 1;
+    const len = clamp(flat / Math.max(sun.y, 0.15), 0.25, 2.2), a = Math.atan2(-sun.x, -sun.z) - this.yaw;
+    this.sunShadow.position.set(Math.sin(a) * len * 0.45, 0.007, Math.cos(a) * len * 0.45);
+    this.sunShadow.rotation.z = a;
+    this.sunShadow.scale.set(0.8, 0.9 + len, 1);
+    this.sunShadow.material.opacity = 0.42 * (1 - this.match.app.sky.night * 0.6);
     // Little puffs kicked up when sprinting.
     this.dustT -= dt;
     if (sp > 2.8 && this.dustT <= 0) {

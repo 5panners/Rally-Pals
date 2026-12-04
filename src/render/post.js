@@ -106,7 +106,7 @@ export class Post {
     this.w = w; this.h = h;
     this.dispose();
     const opts = { type: THREE.HalfFloatType, depthBuffer: false, stencilBuffer: false };
-    this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
+    this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 2 });
     for (let i = 0; i < LEVELS; i++) this.mips.push(new THREE.WebGLRenderTarget(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1)), opts));
   }
   dispose() { this.rt?.dispose(); for (const m of this.mips) m.dispose(); this.mips = []; }

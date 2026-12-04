@@ -120,7 +120,7 @@ export class BallView {
   constructor(scene) {
     this.group = new THREE.Group(); scene.add(this.group);
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 16), new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: 0.75 }));
-    this.mesh.castShadow = true;
+    this.mesh.castShadow = false;
     this.group.add(this.mesh);
     // Always-visible contact shadow for depth perception.
     const sc = canvas(64, 64), sx = sc.getContext('2d');
@@ -168,8 +168,9 @@ export class BallView {
     this.shadow.scale.setScalar(0.8 + h * 0.25);
     this.shadow.material.opacity = this.visible ? Math.max(0.25, 1 - h * 0.12) : 0;
     // Ribbon: newest point first; width and opacity taper away.
-    this.trail.unshift(p.clone()); if (this.trail.length > this.trailN) this.trail.pop();
-    const c = this.fire ? new THREE.Color('#ff7a20') : highContrast ? new THREE.Color('#ff7be8') : new THREE.Color('#fff7a8');
+    const slot = this.trail.length >= this.trailN ? this.trail.pop() : new THREE.Vector3();
+    this.trail.unshift(slot.copy(p));
+    const c = (this.tint ||= new THREE.Color()).set(this.fire ? '#ff7a20' : highContrast ? '#ff7be8' : '#fff7a8');
     const show = !this.visible ? 0 : this.fire ? 1 : Math.min(1, Math.max(0, (sp - 5) / 9));
     for (let i = 0; i < this.trailN; i++) {
       const q = this.trail[Math.min(i, this.trail.length - 1)] || p;
@@ -242,7 +243,6 @@ export function giftBox(type) {
   for (const s of [-1, 1]) parts.push(prep(new THREE.TorusGeometry(0.12, 0.045, 8, 16), '#ffffff', M(s * 0.11, 0.38, 0, 0, 0, s * 0.5, 1, 1, 0.6)));
   parts.push(prep(new THREE.SphereGeometry(0.06, 10, 8), '#ffffff', M(0, 0.36, 0)));
   const m = new THREE.Mesh(mergeAll(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, emissive: def.color, emissiveIntensity: 0.25 }));
-  m.castShadow = true;
   const g = new THREE.Group(); g.add(m);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowSprite('rgba(255,255,255,1)'), color: def.color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6 }));
   halo.scale.setScalar(1.8); g.add(halo);

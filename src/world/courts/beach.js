@@ -49,7 +49,7 @@ export const beach = {
 
     const wet = new THREE.Color('#c7a577'), dry = new THREE.Color('#f0d9a8'), grass = new THREE.Color('#9ab86a'), cliff = new THREE.Color('#7f9a5a');
     group.add(terrain({
-      size: 800, segs: 240, height: heightFn,
+      size: 800, segs: 160, height: heightFn,
       color: (x, y, z, ny) => {
         const n = fbm2(x * 0.06, z * 0.06, 3);
         let c = dry.clone().offsetHSL(0, 0, n * 0.05);

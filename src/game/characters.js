@@ -34,7 +34,7 @@ const glossMat = addRim(new THREE.MeshPhysicalMaterial({ vertexColors: true, rou
 function mesh(parts, mat = bodyMat, outline = true) {
   const g = mergeAll(parts);
   const m = new THREE.Mesh(g, mat);
-  m.castShadow = true; m.receiveShadow = true;
+  m.castShadow = false; m.receiveShadow = true; // pals use their own sun shadow (see player.js)
   if (outline) { const o = new THREE.Mesh(g, outlineMat); o.castShadow = false; m.add(o); }
   return m;
 }

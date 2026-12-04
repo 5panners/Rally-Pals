@@ -46,7 +46,7 @@ export const meadow = {
     };
     const grassA = new THREE.Color('#5aa843'), grassB = new THREE.Color('#9ccc5c'), dirt = new THREE.Color('#c9a46a');
     group.add(terrain({
-      size: 700, segs: 220, height: heightFn,
+      size: 700, segs: 150, height: heightFn,
       color: (x, y, z, ny) => {
         const n = fbm2(x * 0.04, z * 0.04, 3) * 0.5 + 0.5;
         let c = grassA.clone().lerp(grassB, n * 0.8).offsetHSL(0, 0, (ny - 0.95) * 0.6);

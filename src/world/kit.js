@@ -288,7 +288,6 @@ export function flag(pos, color, w = 1, h = 0.6, ry = 0) {
   const pg = prep(g, (p) => (p.y > 0 ? c2 : c));
   const m = new THREE.Mesh(pg, flagMat);
   m.position.copy(pos); m.rotation.y = ry + Math.PI / 2 + 0.4;
-  m.castShadow = true;
   return m;
 }
 
@@ -355,7 +354,7 @@ export class Floodlights {
     if (Math.abs(night - this.level) < 0.005) return;
     this.level = night;
     this.lampMat.emissiveIntensity = night * 4;
-    for (const l of this.lights) l.intensity = night * night * 150;
+    for (const l of this.lights) { l.intensity = night * night * 150; l.visible = night > 0.02; } // unlit spots cost nothing
     for (const g of this.glows) { g.material.opacity = night * 0.5; g.visible = night > 0.02; }
   }
 }
@@ -677,7 +676,7 @@ export function treeGeo(kind, seed = 1, opts = {}) {
 }
 
 // Place many trees using instancing. specs: [{x,z,y,s,ry,tint}]
-export function forest(kind, specs, { variants = 3, seed = 1, shadow = true, opts = {}, sway = 0.012, near = 55 } = {}) {
+export function forest(kind, specs, { variants = 3, seed = 1, shadow = true, opts = {}, sway = 0.012, near = 46 } = {}) {
   const g = new THREE.Group();
   const trunkMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'gumdrop' || kind === 'lollipop' ? 0.35 : 0.9 });
   const crownMat = addRim(swayed(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'gumdrop' || kind === 'lollipop' ? 0.25 : 0.88 }), sway, 'instance'), 0.75);
@@ -690,8 +689,9 @@ export function forest(kind, specs, { variants = 3, seed = 1, shadow = true, opt
       const geo = treeGeo(kind, seed + v * 13, { ...opts, lod: far });
       const items = list.map((s) => ({ x: s.x, y: s.y ?? 0, z: s.z, ry: s.ry ?? (s.x * 13.1 + s.z * 7.7) % 6.28, s: s.s ?? 1, color: s.tint }));
       const sh = shadow && !far;
-      if (geo.trunk) g.add(instanced(geo.trunk, trunkMat, items.map((i) => ({ ...i, color: undefined })), { shadow: sh }));
-      if (geo.crown) g.add(instanced(geo.crown, crownMat, items, { shadow: sh }));
+      // Split by map quadrant so trees behind the camera are skipped.
+      if (geo.trunk) g.add(chunked(geo.trunk, trunkMat, items.map((i) => ({ ...i, color: undefined })), 400, { shadow: sh }));
+      if (geo.crown) g.add(chunked(geo.crown, crownMat, items, 400, { shadow: sh }));
     }
   }
   return g;

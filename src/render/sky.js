@@ -24,7 +24,7 @@ float hash(vec3 p){ p = fract(p*0.3183099+0.1); p *= 17.0; return fract(p.x*p.y*
 float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
-float cfbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * vn(p); p = mat2(1.6,1.2,-1.2,1.6) * p; a *= 0.52; } return s; }
+float cfbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * vn(p); p = mat2(1.6,1.2,-1.2,1.6) * p; a *= 0.53; } return s * 1.03; }
 void main(){
   vec3 d = normalize(vDir);
   float h = d.y;
@@ -179,7 +179,7 @@ export class Sky {
       this.blendT = Math.min(1, this.blendT + dt / 3);
       this.blend(this.from, this.to, this.blendT);
       if (this.blendT >= 1) { this.to = null; this.refreshEnv(); }
-      this.envTimer += dt; if (this.envTimer > 0.6) { this.envTimer = 0; this.refreshEnv(); }
+      this.envTimer += dt; if (this.envTimer > 1.2) { this.envTimer = 0; this.refreshEnv(); }
     }
     if (this.cycle) {
       const order = ['dawn', 'noon', 'golden', 'dusk', 'night'];
@@ -189,7 +189,7 @@ export class Sky {
       const ease = f < 0.7 ? 0 : (f - 0.7) / 0.3;
       this.blend(a, b, ease * ease * (3 - 2 * ease));
       this.current = ease > 0.5 ? order[(i + 1) % order.length] : order[i];
-      this.envTimer += dt; if (ease > 0 && this.envTimer > 1.5) { this.envTimer = 0; this.refreshEnv(); }
+      this.envTimer += dt; if (ease > 0 && this.envTimer > 4) { this.envTimer = 0; this.refreshEnv(); }
     }
     if (cameraPos) this.dome.position.copy(cameraPos);
   }

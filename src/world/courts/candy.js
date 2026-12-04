@@ -51,7 +51,7 @@ export const candy = {
 
     const mint = new THREE.Color('#b9f0c9'), pink = new THREE.Color('#ffc6dc'), lav = new THREE.Color('#d9c9ff'), cream = new THREE.Color('#fff4dc');
     group.add(terrain({
-      size: 700, segs: 220, height: heightFn,
+      size: 700, segs: 150, height: heightFn,
       color: (x, y, z, ny) => {
         const n = fbm2(x * 0.03, z * 0.03, 3);
         let c = mint.clone();
